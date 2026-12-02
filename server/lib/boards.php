@@ -173,3 +173,11 @@ function board_public(array $b, ?array $user = null): array
     }
     return $out;
 }
+
+/** 관리 화면에서 할 일이 있는지: 관리자, 또는 어느 게시판의 작성자·편집자 */
+function can_manage_any(?array $user): bool
+{
+    if (!$user) return false;
+    if ($user['is_admin']) return true;
+    return (bool)val('SELECT 1 FROM ' . t('board_members') . " WHERE account_id = ? AND role IN ('writer', 'editor') LIMIT 1", [$user['id']]);
+}

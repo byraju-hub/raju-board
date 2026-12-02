@@ -59,6 +59,9 @@
 .rb-auth a, .rb-auth button, .rb-me { display: inline-flex; align-items: center; gap: 6px; color: var(--rb-ink-2); text-decoration: none; }
 .rb-auth .rb-icon { width: 16px; height: 16px; color: var(--rb-muted); }
 .rb-auth a:hover, .rb-auth button:hover { color: var(--rb-ink); }
+.rb-auth a.rb-me:hover { color: var(--rb-accent-text); }
+.rb-auth a.rb-me:hover .rb-icon { color: currentColor; }
+.rb-auth .rb-admin { width: 14px; height: 14px; }
 .rb-logout { display: inline; margin: 0; }
 .rb-logout button { background: none; border: 0; padding: 0; font: inherit; cursor: pointer; }
 .rb-main { padding-top: 40px; padding-bottom: 80px; }

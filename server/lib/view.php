@@ -73,7 +73,12 @@ function rb_auth_links(?array $user): string
 {
     $here = (string)($_SERVER['REQUEST_URI'] ?? rb_url(''));
     if (!$user) return '<a class="rb-login" href="' . e(rb_url('login', ['r' => $here])) . '">' . icon('log-in') . '로그인</a>';
-    return '<span class="rb-me">' . icon('circle-user-round') . e($user['name']) . '님</span>'
+    // 관리 화면에서 할 일이 있는 사람(관리자, 어느 게시판의 작성자·편집자)에게는 이름이 관리 화면 링크가 된다
+    $me = icon('circle-user-round') . e($user['name']) . '님';
+    $me = can_manage_any($user)
+        ? '<a class="rb-me" href="' . e(rb_url('admin/')) . '" title="게시판 관리">' . $me . icon('settings', 'rb-admin') . '</a>'
+        : '<span class="rb-me">' . $me . '</span>';
+    return $me
         . '<form class="rb-logout" method="post" action="' . e(rb_url('logout')) . '"><input type="hidden" name="csrf" value="' . e(csrf_token()) . '">'
         . '<input type="hidden" name="r" value="' . e($here) . '"><button type="submit">' . icon('log-out') . '로그아웃</button></form>';
 }

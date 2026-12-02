@@ -269,6 +269,8 @@ ok($r['status'] === 302 && str_contains($r['location'], 'silent=1'), 'raju-auth 
 $r = $S->follow($r);
 ok($r['status'] === 200 && str_contains($r['body'], '조용한님'), '[로그인]을 누르지 않아도 들어옴', substr($r['body'], 0, 300));
 ok($S->get('/board/')['status'] === 200, '들어온 뒤로는 다시 보내지 않음');
+ok(!str_contains($r['body'], 'class="rb-me" href='), '역할이 없는 회원의 이름은 링크가 아님');
+ok(str_contains($W->get('/board/notice')['body'], 'class="rb-me" href="/board/admin/"'), '작성자의 이름은 관리 화면 링크');
 pdo()->exec("UPDATE au_sessions SET revoked_at = NOW() WHERE account_id = (SELECT id FROM au_accounts WHERE login_id = 'silent1')");
 $r1 = $S->get('/board/');
 $r2 = $S->get('/board/');
