@@ -27,7 +27,7 @@
 	--r-m: 12px;
 	--r-l: 16px;
 	--ease: cubic-bezier(0.22, 1, 0.36, 1);
-	--font: 'Pretendard Variable', Pretendard, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', system-ui, sans-serif;
+	--font: 'Noto Serif KR', 'Nanum Myeongjo', AppleMyungjo, Batang, serif;
 	color-scheme: light;
 }
 * {
