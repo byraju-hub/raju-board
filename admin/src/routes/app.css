@@ -1,0 +1,469 @@
+/* 게시판 관리 화면. raju-auth 와 같은 바탕·글꼴·모서리, 포인트 색은 [설정]의 사이트 색(서버가 /me 로 알려 줌). */
+:root {
+	--bg: #f6f7f9;
+	--panel: #fff;
+	--raised: #eef0f5;
+	--hover: #f4f5f8;
+	--ink: #172033;
+	--ink-2: #465067;
+	--muted: #646d81;
+	--line: #e4e7ee;
+	--line-strong: #c8ceda;
+	/* 사이트 색 (api.svelte.ts 가 덮어씀) */
+	--accent: #2f4a8a;
+	--accent-ink: #fff;
+	--accent-text: var(--accent);
+	--accent-tint: color-mix(in srgb, var(--accent) 9%, #fff);
+	--accent-hover: color-mix(in srgb, var(--accent) 85%, #000);
+	--ok-bg: #e7f4ed;
+	--ok-ink: #135a35;
+	--warn-bg: #fdf2da;
+	--warn-ink: #754700;
+	--err-bg: #fcebed;
+	--err-ink: #9b1b2b;
+	--info-bg: #ebeff9;
+	--info-ink: #243f78;
+	--r-s: 8px;
+	--r-m: 12px;
+	--r-l: 16px;
+	--ease: cubic-bezier(0.22, 1, 0.36, 1);
+	--font: 'Pretendard Variable', Pretendard, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', system-ui, sans-serif;
+	color-scheme: light;
+}
+* {
+	box-sizing: border-box;
+}
+html {
+	-webkit-text-size-adjust: 100%;
+}
+body {
+	margin: 0;
+	background: var(--bg);
+	color: var(--ink);
+	font: 15px/1.6 var(--font);
+	font-variant-numeric: tabular-nums;
+	word-break: keep-all;
+	overflow-wrap: break-word;
+}
+::selection {
+	background: color-mix(in srgb, var(--accent) 20%, #fff);
+}
+a {
+	color: var(--accent-text);
+	text-decoration: none;
+	text-underline-offset: 3px;
+}
+a:hover {
+	text-decoration: underline;
+}
+h1 {
+	font-size: 22px;
+	font-weight: 600;
+	line-height: 1.35;
+	margin: 0;
+	text-wrap: balance;
+}
+h2 {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	font-size: 16px;
+	font-weight: 600;
+	line-height: 1.4;
+	margin: 0 0 16px;
+}
+h2 > .lucide {
+	color: var(--muted);
+}
+h3 {
+	font-size: 14px;
+	font-weight: 600;
+	margin: 24px 0 8px;
+}
+p {
+	margin: 0 0 12px;
+	text-wrap: pretty;
+}
+.muted {
+	color: var(--muted);
+}
+.small {
+	font-size: 13px;
+}
+.sr {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip: rect(0 0 0 0);
+	white-space: nowrap;
+}
+
+/* Lucide 아이콘: 한 크기, 한 굵기 */
+svg.lucide {
+	width: 18px;
+	height: 18px;
+	flex: none;
+	stroke-width: 1.75;
+}
+.sm svg.lucide,
+.small svg.lucide {
+	width: 16px;
+	height: 16px;
+}
+
+/* 버튼 */
+button,
+.btn {
+	font: inherit;
+	font-size: 14px;
+	font-weight: 500;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+	min-height: 40px;
+	padding: 0 14px;
+	border: 1px solid var(--line-strong);
+	border-radius: var(--r-s);
+	background: var(--panel);
+	color: var(--ink);
+	cursor: pointer;
+	white-space: nowrap;
+	text-decoration: none;
+	transition:
+		background-color 0.15s var(--ease),
+		border-color 0.15s var(--ease),
+		color 0.15s var(--ease);
+}
+button:hover:not(:disabled),
+.btn:hover {
+	background: var(--hover);
+	text-decoration: none;
+}
+button:active:not(:disabled),
+.btn:active {
+	transform: translateY(1px);
+}
+button:disabled {
+	opacity: 0.45;
+	cursor: default;
+}
+.primary,
+a.primary {
+	background: var(--accent);
+	border-color: var(--accent);
+	color: var(--accent-ink);
+}
+.primary:hover:not(:disabled),
+a.primary:hover {
+	background: var(--accent-hover);
+	border-color: var(--accent-hover);
+}
+.danger {
+	color: var(--err-ink);
+}
+.danger:hover:not(:disabled) {
+	background: var(--err-bg);
+	border-color: color-mix(in srgb, var(--err-ink) 30%, #fff);
+}
+.ghost {
+	border-color: transparent;
+	background: none;
+	color: var(--ink-2);
+}
+.ghost:hover:not(:disabled) {
+	background: var(--hover);
+	color: var(--ink);
+}
+.link {
+	border: 0;
+	background: none;
+	padding: 0;
+	min-height: 0;
+	color: var(--accent-text);
+}
+.link:hover:not(:disabled) {
+	background: none;
+	text-decoration: underline;
+}
+.link.danger {
+	color: var(--err-ink);
+}
+.sm {
+	min-height: 32px;
+	padding: 0 10px;
+	font-size: 13px;
+}
+.icon-btn {
+	min-width: 32px;
+	padding: 0;
+}
+:focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: 2px;
+}
+
+/* 입력 */
+input[type='text'],
+input[type='search'],
+input[type='number'],
+input[type='url'],
+input[type='datetime-local'],
+select,
+textarea {
+	font: inherit;
+	font-size: 15px;
+	width: 100%;
+	height: 40px;
+	padding: 0 12px;
+	border: 1px solid var(--line-strong);
+	border-radius: var(--r-s);
+	background-color: var(--panel);
+	color: var(--ink);
+	caret-color: var(--accent);
+	transition: border-color 0.15s var(--ease);
+}
+textarea {
+	height: auto;
+	min-height: 80px;
+	padding: 8px 12px;
+	resize: vertical;
+}
+input:hover,
+select:hover,
+textarea:hover {
+	border-color: #a9b2c4;
+}
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: -1px;
+	border-color: transparent;
+}
+::placeholder {
+	color: var(--muted);
+	opacity: 1;
+}
+input:disabled,
+select:disabled,
+textarea:disabled {
+	background: var(--hover);
+	color: var(--muted);
+}
+.search {
+	position: relative;
+	display: block;
+}
+.search > svg.lucide {
+	position: absolute;
+	left: 12px;
+	top: 11px;
+	color: var(--muted);
+	pointer-events: none;
+}
+.search > input {
+	padding-left: 38px;
+}
+label.field,
+div.field {
+	display: block;
+	margin-bottom: 20px;
+}
+label.field > span,
+.field-label {
+	display: block;
+	font-size: 14px;
+	font-weight: 500;
+	margin-bottom: 6px;
+}
+.hint {
+	display: block;
+	font-size: 13px;
+	color: var(--muted);
+	margin-top: 6px;
+}
+.check {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	cursor: pointer;
+	font-size: 14px;
+}
+.check input {
+	width: 18px;
+	height: 18px;
+	margin: 0;
+	accent-color: var(--accent);
+}
+
+/* 판 */
+.panel {
+	background: var(--panel);
+	border: 1px solid var(--line);
+	border-radius: var(--r-l);
+	padding: 24px;
+	margin-bottom: 16px;
+}
+.page-head {
+	display: flex;
+	align-items: flex-end;
+	justify-content: space-between;
+	gap: 12px 16px;
+	flex-wrap: wrap;
+	margin: 0 0 24px;
+}
+.back {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	font-size: 14px;
+	color: var(--ink-2);
+	margin-bottom: 6px;
+}
+.back:hover {
+	color: var(--accent-text);
+	text-decoration: none;
+}
+.row {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	flex-wrap: wrap;
+}
+.grow {
+	flex: 1;
+}
+.grid2 {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 0 16px;
+}
+@media (max-width: 640px) {
+	.grid2 {
+		grid-template-columns: 1fr;
+	}
+}
+
+/* 줄 목록: 회색 실선으로만 나눈다 */
+table.list {
+	width: 100%;
+	border-collapse: collapse;
+	border-top: 1px solid var(--line-strong);
+}
+table.list th,
+table.list td {
+	text-align: left;
+	padding: 12px 8px;
+	border-bottom: 1px solid var(--line);
+	vertical-align: middle;
+}
+table.list th {
+	font-size: 13px;
+	font-weight: 500;
+	color: var(--muted);
+	padding-top: 10px;
+	padding-bottom: 10px;
+}
+table.list tbody tr {
+	transition: background-color 0.15s var(--ease);
+}
+table.list tbody tr:hover {
+	background: color-mix(in srgb, var(--panel) 60%, transparent);
+}
+table.list td.num,
+table.list th.num {
+	text-align: right;
+}
+.table-wrap {
+	overflow-x: auto;
+}
+
+/* 상태 꼬리표: 글자만, 바탕은 옅게 */
+.tag {
+	display: inline-flex;
+	align-items: center;
+	font-size: 12px;
+	font-weight: 500;
+	line-height: 1;
+	padding: 4px 6px;
+	border-radius: 6px;
+	background: var(--raised);
+	color: var(--ink-2);
+	white-space: nowrap;
+}
+.tag.published {
+	background: var(--ok-bg);
+	color: var(--ok-ink);
+}
+.tag.scheduled {
+	background: var(--info-bg);
+	color: var(--info-ink);
+}
+.tag.draft {
+	background: var(--warn-bg);
+	color: var(--warn-ink);
+}
+.tag.trash {
+	background: var(--err-bg);
+	color: var(--err-ink);
+}
+
+/* 탭 */
+.tabs {
+	display: flex;
+	gap: 4px;
+	margin-bottom: 16px;
+	overflow-x: auto;
+}
+.tabs button {
+	border: 0;
+	min-height: 36px;
+	padding: 0 12px;
+	background: none;
+	color: var(--ink-2);
+}
+.tabs button:hover:not(:disabled) {
+	background: var(--raised);
+	color: var(--ink);
+}
+.tabs button[aria-pressed='true'] {
+	background: var(--accent-tint);
+	color: var(--accent-text);
+}
+
+.notice {
+	display: flex;
+	align-items: flex-start;
+	gap: 8px;
+	padding: 12px 16px;
+	border-radius: var(--r-s);
+	background: var(--info-bg);
+	color: var(--info-ink);
+	margin-bottom: 16px;
+	font-size: 14px;
+}
+.notice > svg.lucide {
+	margin-top: 2px;
+}
+.notice.warn {
+	background: var(--warn-bg);
+	color: var(--warn-ink);
+}
+.notice.bad {
+	background: var(--err-bg);
+	color: var(--err-ink);
+}
+.empty {
+	padding: 56px 16px;
+	text-align: center;
+	color: var(--muted);
+	border-top: 1px solid var(--line-strong);
+	border-bottom: 1px solid var(--line);
+}
+@media (prefers-reduced-motion: reduce) {
+	* {
+		transition: none !important;
+	}
+}

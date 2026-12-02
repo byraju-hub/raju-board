@@ -1,0 +1,121 @@
+<?php
+declare(strict_types=1);
+
+namespace RajuBoard;
+
+require_once __DIR__ . '/icons.php';
+
+// 방문자 화면 그리기. views/ 의 틀 파일에 값을 넘겨 HTML 을 만들고, 사이트 틀(layout) 안에 넣어 보낸다.
+//
+// 사이트 틀 파일(설정의 layout)이 받는 값:
+//   $rb_title    문서 제목
+//   $rb_head     <head> 에 넣을 것 (설명, 미리보기 og 태그, 게시판 CSS)
+//   $rb_content  본문 HTML
+//   $rb_user     로그인한 사람 (['name' => …] 또는 null)
+//   $rb_auth     로그인/로그아웃 HTML 조각 (머리글에 그대로 넣으면 됨)
+//   $rb_boards   읽을 수 있는 게시판 목록 (메뉴를 만들 때)
+//   $rb_board    지금 게시판 (없으면 null)
+
+/** views/{name}.php 를 그려 문자열로 */
+function rb_view(string $name, array $vars = []): string
+{
+    $file = RB_ROOT . '/views/' . basename($name) . '.php';
+    extract($vars, EXTR_SKIP);
+    ob_start();
+    require $file;
+    return (string)ob_get_clean();
+}
+
+/** 화면 하나를 틀에 넣어 보내고 끝낸다. $meta: description, image, type, board, noindex, status */
+function rb_page(string $title, string $content, array $meta = []): never
+{
+    $user = current_user();
+    $board = $meta['board'] ?? null;
+    $self = rb_abs_url((string)($_SERVER['REQUEST_URI'] ?? '/'));
+    $head = '<link rel="stylesheet" href="' . e(rb_url('assets/board.css')) . '?v=' . e(RB_VERSION) . '">' . "\n";
+    // 관리 화면에서 정한 포인트 색. 사이트 CSS 가 이 뒤에 --rb-accent 를 정하면 사이트 쪽이 이긴다.
+    $ac = rb_accent();
+    if ($ac['custom']) $head .= '<style>:root{--rb-accent:' . $ac['accent'] . ';--rb-accent-ink:' . $ac['ink'] . ';--rb-accent-text:' . $ac['text'] . '}</style>' . "\n";
+    if (!empty($meta['description'])) $head .= '<meta name="description" content="' . e(mb_substr((string)$meta['description'], 0, 160)) . '">' . "\n";
+    if (!empty($meta['noindex'])) $head .= '<meta name="robots" content="noindex">' . "\n";
+    $og = ['og:type' => $meta['type'] ?? 'website', 'og:title' => $title, 'og:url' => $self];
+    if (!empty($meta['description'])) $og['og:description'] = mb_substr((string)$meta['description'], 0, 200);
+    if (!empty($meta['image'])) $og['og:image'] = rb_abs_url((string)$meta['image']);
+    if ((string)setting('site_name') !== '') $og['og:site_name'] = (string)setting('site_name');
+    foreach ($og as $k => $v) $head .= '<meta property="' . e($k) . '" content="' . e($v) . '">' . "\n";
+
+    $vars = [
+        'rb_title' => $title, 'rb_head' => $head, 'rb_content' => $content, 'rb_user' => $user,
+        'rb_auth' => rb_auth_links($user), 'rb_board' => $board,
+        'rb_boards' => array_values(array_filter(boards_all(true), fn($b) => can_read($b, $user))),
+    ];
+    http_response_code((int)($meta['status'] ?? 200));
+    header('Content-Type: text/html; charset=utf-8');
+    header($user ? 'Cache-Control: private, no-store' : 'Cache-Control: no-cache');
+    $layout = (string)(rb_config()['layout'] ?? '');
+    if ($layout !== '' && !preg_match('#^(/|[A-Za-z]:[\\\\/])#', $layout)) $layout = dirname(RB_ROOT) . '/' . $layout; // 사이트 폴더 기준 상대 경로
+    $file = $layout !== '' && is_file($layout) ? $layout : RB_ROOT . '/views/layout.php';
+    (function () use ($file, $vars) {
+        extract($vars);
+        require $file;
+    })();
+    exit;
+}
+
+/** 안내 화면 (없는 글, 권한 없음 …) */
+function rb_message(string $title, string $message, int $status = 200, array $opt = []): never
+{
+    rb_page($title, rb_view('message', ['title' => $title, 'message' => $message, 'login' => !empty($opt['login']), 'status' => $status]), ['status' => $status, 'noindex' => true]);
+}
+
+/** 머리글의 로그인 / ○○○님 · 로그아웃 */
+function rb_auth_links(?array $user): string
+{
+    $here = (string)($_SERVER['REQUEST_URI'] ?? rb_url(''));
+    if (!$user) return '<a class="rb-login" href="' . e(rb_url('login', ['r' => $here])) . '">' . icon('log-in') . '로그인</a>';
+    return '<span class="rb-me">' . icon('circle-user-round') . e($user['name']) . '님</span>'
+        . '<form class="rb-logout" method="post" action="' . e(rb_url('logout')) . '"><input type="hidden" name="csrf" value="' . e(csrf_token()) . '">'
+        . '<input type="hidden" name="r" value="' . e($here) . '"><button type="submit">' . icon('log-out') . '로그아웃</button></form>';
+}
+
+/** 사이트 주소를 붙인 절대 주소 (미리보기 og 태그용) */
+function rb_abs_url(string $path): string
+{
+    if (preg_match('#^https?://#i', $path)) return $path;
+    $host = (string)($_SERVER['HTTP_HOST'] ?? 'localhost');
+    if (!preg_match('/^[A-Za-z0-9.\-:\[\]]+$/', $host)) $host = 'localhost';
+    return (rb_is_https() || (rb_config()['force_https'] ?? false) ? 'https://' : 'http://') . $host . $path;
+}
+
+/** 날짜 표시: 오늘이면 시각, 올해면 월.일, 아니면 연.월.일 */
+function rb_date(?string $dt, bool $long = false): string
+{
+    if (!$dt) return '';
+    $t = strtotime($dt);
+    if ($long) return date('Y.m.d H:i', $t);
+    if (date('Y-m-d', $t) === date('Y-m-d')) return date('H:i', $t);
+    return date('Y.m.d', $t);
+}
+
+function rb_size(int $bytes): string
+{
+    if ($bytes >= 1 << 30) return round($bytes / (1 << 30), 1) . 'GB';
+    if ($bytes >= 1 << 20) return round($bytes / (1 << 20), 1) . 'MB';
+    if ($bytes >= 1 << 10) return round($bytes / (1 << 10)) . 'KB';
+    return $bytes . 'B';
+}
+
+/** 쪽 번호 */
+function rb_pager(int $page, int $pages, array $query): string
+{
+    if ($pages <= 1) return '';
+    $from = max(1, $page - 4);
+    $to = min($pages, $from + 9);
+    $from = max(1, $to - 9);
+    $link = fn(int $p, string $label, string $cls = '') => '<a class="' . $cls . '" href="?' . e(http_build_query(array_filter($query + ['page' => $p > 1 ? $p : null]))) . '">' . $label . '</a>';
+    $h = '<nav class="rb-pager" aria-label="쪽 이동">';
+    if ($page > 1) $h .= $link($page - 1, icon('chevron-left') . '<span class="rb-sr">이전 쪽</span>', 'prev');
+    for ($p = $from; $p <= $to; $p++) $h .= $p === $page ? '<strong aria-current="page">' . $p . '</strong>' : $link($p, (string)$p);
+    if ($page < $pages) $h .= $link($page + 1, '<span class="rb-sr">다음 쪽</span>' . icon('chevron-right'), 'next');
+    return $h . '</nav>';
+}

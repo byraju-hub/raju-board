@@ -1,0 +1,123 @@
+<?php
+declare(strict_types=1);
+
+namespace RajuBoard;
+use Throwable, RajuAuthClient;
+
+// 방문자 화면의 입구. 주소:
+//   /board/                 게시판 목록
+//   /board/{게시판}          글 목록 (?page=, ?q=)
+//   /board/{게시판}/{번호}    글 보기
+//   /board/file/{번호}       비공개 사진·첨부 내려받기 (?s=thumb)
+//   /board/login, /board/logout
+// 화면 틀은 사이트가 준 layout 파일(설정의 layout)을 쓰고, 없으면 views/layout.php.
+
+require __DIR__ . '/lib/bootstrap.php';
+require __DIR__ . '/lib/view.php';
+
+if (!rb_installed()) {
+    header('Location: install/', true, 302);
+    exit;
+}
+rb_force_https();
+rb_security_headers();
+
+$path = rawurldecode((string)parse_url((string)($_SERVER['REQUEST_URI'] ?? ''), PHP_URL_PATH));
+$base = rb_base();
+$route = str_starts_with($path, $base) ? substr($path, strlen($base)) : $path;
+$parts = array_values(array_filter(explode('/', $route), fn($s) => $s !== ''));
+
+try {
+    // 로그인: raju-auth 로 보냈다가 돌아온다
+    if ($parts === ['login']) {
+        $r = (string)($_GET['r'] ?? '');
+        header('Location: ' . ra()->loginUrl(RajuAuthClient::isSafePath($r) ? $r : rb_url('')), true, 303);
+        exit;
+    }
+    // 로그아웃: 이 프로그램의 세션을 지우고 raju-auth 로그아웃(모든 프로그램)으로
+    if ($parts === ['logout'] && req_method() === 'POST') {
+        $next = (string)($_POST['r'] ?? '');
+        if (session_resume()) {
+            if (!csrf_valid($_POST['csrf'] ?? null)) rb_message('화면이 오래되었습니다', '새로고침한 뒤 다시 로그아웃해 주세요.', 403);
+            $_SESSION = [];
+            session_destroy();
+        }
+        header('Location: ' . ra()->logoutUrl() . (RajuAuthClient::isSafePath($next) ? '&next=' . rawurlencode($next) : ''), true, 303);
+        exit;
+    }
+    // 파일
+    if (count($parts) === 2 && $parts[0] === 'file' && ctype_digit($parts[1])) {
+        $f = file_get((int)$parts[1]);
+        $p = $f && $f['post_id'] ? post_get($f['post_id']) : null;
+        $b = $p ? board_by_id($p['board_id']) : null;
+        if (!$f || !$p || !$b || $f['deleted_at'] !== null) rb_message('파일이 없습니다', '지워졌거나 잘못된 주소입니다.', 404);
+        $user = current_user();
+        $ok = can_read($b, $user) && (post_visible($p) || can_edit_post($b, $p, $user) || in_array(board_role($b, $user), ['admin', 'editor'], true));
+        if (!$ok) {
+            if (!$user) {
+                header('Location: ' . rb_url('login', ['r' => $_SERVER['REQUEST_URI'] ?? '']), true, 303);
+                exit;
+            }
+            rb_message('볼 수 없는 파일입니다', '이 파일을 볼 권한이 없습니다.', 403);
+        }
+        $thumb = ($_GET['s'] ?? '') === 'thumb';
+        // 공개 사진은 attach 주소로 넘긴다 (본문의 /board/file/{번호} 주소가 바로 열리도록)
+        if ($f['kind'] === 'image' && $f['area'] === 'pub' && post_visible($p)) {
+            header('Cache-Control: public, max-age=300');
+            header('Location: ' . file_url($f, $thumb ? 'thumb' : 'large'), true, 302);
+            exit;
+        }
+        file_send($f, $thumb);
+    }
+
+    $user = current_user();
+
+    // 게시판 목록
+    if (!$parts) {
+        $boards = array_values(array_filter(boards_all(true), fn($b) => can_read($b, $user)));
+        rb_page((string)setting('site_name') ?: '게시판', rb_view('home', ['boards' => $boards]));
+    }
+
+    $board = board_by_slug($parts[0]);
+    if (!$board || (!$board['enabled'] && !($user['is_admin'] ?? false))) rb_message('게시판이 없습니다', '주소를 확인해 주세요.', 404);
+    if (!can_read($board, $user)) {
+        if (!$user) rb_message($board['name'], '로그인한 뒤 볼 수 있는 게시판입니다.', 401, ['login' => true]);
+        $why = $board['read_level'] === 'member' ? '교인 확인을 마친 계정만 볼 수 있는 게시판입니다.' : '이 게시판을 볼 권한이 없습니다.';
+        rb_message($board['name'], $why, 403);
+    }
+
+    // 글 목록
+    if (count($parts) === 1) {
+        $search = in_str($_GET, 'q', 50);
+        $list = posts_public_list($board, max(1, in_int($_GET, 'page', 1)), $search);
+        $covers = files_by_ids(array_filter(array_column([...$list['pinned'], ...$list['items']], 'cover_file_id')));
+        $desc = $board['description'] !== '' ? $board['description'] : $board['name'];
+        rb_page($board['name'], rb_view('list', ['board' => $board, 'list' => $list, 'search' => $search, 'covers' => $covers, 'user' => $user]),
+            ['description' => $desc, 'board' => $board]);
+    }
+
+    // 글 보기
+    if (count($parts) === 2 && ctype_digit($parts[1])) {
+        $p = post_get((int)$parts[1]);
+        if (!$p || $p['board_id'] !== $board['id']) rb_message('글이 없습니다', '지워졌거나 잘못된 주소입니다.', 404);
+        $preview = !post_visible($p);
+        if ($preview && !(can_edit_post($board, $p, $user) || in_array(board_role($board, $user), ['admin', 'editor'], true))) {
+            rb_message('글이 없습니다', '지워졌거나 아직 게시되지 않은 글입니다.', 404);
+        }
+        if (!$preview) post_count_view($p);
+        $files = files_of_post($p['id']);
+        $images = array_values(array_filter($files, fn($f) => $f['kind'] === 'image'));
+        $attach = array_values(array_filter($files, fn($f) => $f['kind'] === 'file'));
+        $cover = $p['cover_file_id'] ? file_get($p['cover_file_id']) : null;
+        $ogImage = $cover && $cover['area'] === 'pub' ? file_url($cover) : ($p['video_id'] ? youtube_thumb($p['video_id']) : null);
+        rb_page($p['title'] . ' - ' . $board['name'], rb_view('post', [
+            'board' => $board, 'post' => $p, 'images' => $images, 'attach' => $attach, 'preview' => $preview, 'user' => $user,
+            'nav' => $preview ? ['prev' => null, 'next' => null] : post_neighbors($p), 'can_edit' => can_edit_post($board, $p, $user),
+        ]), ['description' => $p['excerpt'] ?: $board['name'], 'image' => $ogImage, 'type' => 'article', 'board' => $board, 'noindex' => $preview || !board_is_public($board)]);
+    }
+
+    rb_message('없는 주소입니다', '주소를 확인해 주세요.', 404);
+} catch (Throwable $e) {
+    error_log('[raju-board] ' . $e->getMessage() . ' @ ' . $e->getFile() . ':' . $e->getLine());
+    rb_message('잠시 문제가 생겼습니다', '잠시 뒤 다시 열어 주세요.', 500);
+}

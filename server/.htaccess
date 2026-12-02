@@ -1,0 +1,23 @@
+# raju-board 주소 처리. 이 폴더(예: /board)에 그대로 둔다.
+Options -Indexes
+DirectoryIndex index.php index.html
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  # 서버용 폴더는 웹에서 열지 않는다
+  RewriteRule ^(lib|views|data|migrations)(/|$) - [F,L]
+  # 관리 화면(정적 파일): 없는 주소는 관리 화면의 index.html 로
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteRule ^admin/ admin/index.html [L]
+  # 관리 API
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteRule ^api/ api/index.php [L,QSA]
+  # 그 밖의 없는 주소는 방문자 화면으로
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteCond %{REQUEST_FILENAME} !-d
+  RewriteRule ^ index.php [L,QSA]
+</IfModule>
+
+<FilesMatch "^(embed\.php|.*\.md)$">
+  Require all denied
+</FilesMatch>

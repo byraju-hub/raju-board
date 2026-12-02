@@ -1,0 +1,20 @@
+# 설치하면 생기는 것(DB 접속 정보·세션)은 저장소에 올리지 않음
+/server/data/*
+!/server/data/.htaccess
+
+# 시험 사이트와 기록 (내 컴퓨터에서만)
+/tests/env/www/
+/tests/env/*.log
+/tests/env/serve.out
+/tests/env/db.cnf
+
+# 관리 화면 빌드
+node_modules/
+/admin/build/
+/admin/.svelte-kit/
+/server/admin/
+/dist/
+
+# OS
+.DS_Store
+Thumbs.db

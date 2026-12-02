@@ -1,0 +1,545 @@
+<?php
+// raju-board 자동 시험. 내 컴퓨터에서만 쓴다.
+//   php tests/run.php
+// 하는 일: 시험용 DB(rbtest)를 새로 만들고, raju-auth(옆 폴더의 저장소, 또는 RAJU_AUTH_DIR)와 raju-board 를
+// tests/env/www 의 /auth, /board 에 복사해 각 설치 화면으로 설치한 뒤, 입장권부터 권한·글·사진·첨부·휴지통까지 확인한다.
+// DB 접속: 환경 변수 RB_TEST_DB_CNF 가 가리키는 파일(없으면 tests/env/db.cnf)의 [client] 값. 이 파일은 저장소에 올리지 않는다.
+declare(strict_types=1);
+
+$ROOT = dirname(__DIR__);
+$ENV = __DIR__ . '/env';
+$WWW = $ENV . '/www';
+$PORT = 8096;
+$BASE = "http://127.0.0.1:$PORT";
+$DBNAME = 'rbtest';
+$AUTH = getenv('RAJU_AUTH_DIR') ?: dirname($ROOT) . '/raju-auth';
+putenv('RB_OFFLINE=1'); // 유튜브 제목을 받으러 나가지 않는다
+
+// ---------- 준비 ----------
+$cnfFile = getenv('RB_TEST_DB_CNF') ?: $ENV . '/db.cnf';
+if (!is_file($cnfFile)) exit("DB 접속 파일이 없습니다: $cnfFile\n[client] 아래 host, port, user, password 를 적어 주세요. (시험용 DB rbtest 를 지우고 새로 만들 수 있는 계정)\n");
+if (!is_file("$AUTH/server/client/raju-auth-client.php")) exit("raju-auth 저장소를 찾지 못했습니다: $AUTH (RAJU_AUTH_DIR 로 지정)\n");
+$cnf = parse_ini_file($cnfFile, true, INI_SCANNER_RAW)['client'];
+$db = ['host' => $cnf['host'] ?? '127.0.0.1', 'port' => (int)($cnf['port'] ?? 3306), 'user' => $cnf['user'], 'pass' => $cnf['password'] ?? '', 'name' => $DBNAME];
+try {
+    $admin = new PDO("mysql:host={$db['host']};port={$db['port']};charset=utf8mb4", $db['user'], $db['pass'], [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+} catch (PDOException $e) {
+    exit("MariaDB({$db['host']}:{$db['port']})에 연결하지 못했습니다. DB 를 먼저 켜 주세요. (예: tools\\mariadb106\\start-db.cmd)\n" . $e->getMessage() . "\n");
+}
+$admin->exec("DROP DATABASE IF EXISTS `$DBNAME`");
+$admin->exec("CREATE DATABASE `$DBNAME` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
+
+function rrmdir(string $d): void
+{
+    if (!is_dir($d)) return;
+    foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($d, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST) as $f) {
+        $f->isDir() ? rmdir($f->getPathname()) : unlink($f->getPathname());
+    }
+    rmdir($d);
+}
+function rcopy(string $from, string $to): void
+{
+    @mkdir($to, 0777, true);
+    foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($from, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::SELF_FIRST) as $f) {
+        $dest = $to . substr($f->getPathname(), strlen($from));
+        $f->isDir() ? @mkdir($dest, 0777, true) : copy($f->getPathname(), $dest);
+    }
+}
+rrmdir($WWW);
+rcopy("$AUTH/server", "$WWW/auth");
+rcopy("$ROOT/server", "$WWW/board");
+@unlink("$WWW/board/data/config.php");
+
+$log = $ENV . '/server.log';
+$srv = proc_open([PHP_BINARY, '-d', 'opcache.revalidate_freq=0', '-d', 'upload_max_filesize=20M', '-d', 'post_max_size=24M', '-S', "127.0.0.1:$PORT", '-t', $WWW, $ENV . '/router.php'],
+    [0 => ['pipe', 'r'], 1 => ['file', $log, 'w'], 2 => ['file', $log, 'a']], $pipes, null, ['RB_OFFLINE' => '1'] + getenv());
+register_shutdown_function(function () use ($srv) {
+    proc_terminate($srv);
+});
+for ($i = 0; $i < 50; $i++) {
+    if (@fsockopen('127.0.0.1', $PORT)) break;
+    usleep(100000);
+}
+
+// ---------- 도우미 ----------
+$pass = 0;
+$fail = 0;
+function ok(bool $cond, string $what, string $extra = ''): void
+{
+    global $pass, $fail;
+    if ($cond) {
+        $pass++;
+        echo "  ✓ $what\n";
+    } else {
+        $fail++;
+        echo "  ✗ $what" . ($extra !== '' ? "\n      " . mb_substr(preg_replace('/\s+/', ' ', strip_tags($extra)), 0, 400) : '') . "\n";
+    }
+}
+function section(string $t): void
+{
+    echo "\n$t\n";
+}
+
+/** 브라우저 하나 (쿠키 보관). 넘겨주기(redirect)는 따라가지 않는다. */
+final class Browser
+{
+    private string $jar;
+    public string $csrf = '';
+    public function __construct(public string $name)
+    {
+        $this->jar = tempnam(sys_get_temp_dir(), 'rbjar');
+    }
+    /** @return array{status: int, location: string, body: string, type: string} */
+    public function req(string $method, string $url, array|string|null $post = null, array $headers = []): array
+    {
+        global $BASE;
+        $ch = curl_init(str_starts_with($url, 'http') ? $url : $BASE . $url);
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true, CURLOPT_HEADER => true, CURLOPT_FOLLOWLOCATION => false,
+            CURLOPT_COOKIEJAR => $this->jar, CURLOPT_COOKIEFILE => $this->jar, CURLOPT_CUSTOMREQUEST => $method, CURLOPT_TIMEOUT => 30,
+            CURLOPT_HTTPHEADER => $headers,
+        ]);
+        if ($post !== null) curl_setopt($ch, CURLOPT_POSTFIELDS, is_array($post) && !array_filter($post, fn($v) => $v instanceof CURLFile) ? http_build_query($post) : $post);
+        $res = (string)curl_exec($ch);
+        $hs = curl_getinfo($ch, CURLINFO_HEADER_SIZE);
+        $head = substr($res, 0, $hs);
+        preg_match('/^Location:\s*(.+)$/mi', $head, $m);
+        return ['status' => (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE), 'location' => trim($m[1] ?? ''), 'body' => substr($res, $hs), 'type' => (string)curl_getinfo($ch, CURLINFO_CONTENT_TYPE)];
+    }
+    public function get(string $url): array
+    {
+        return $this->req('GET', $url);
+    }
+    /** 화면을 열어 양식의 csrf 를 붙여 보낸다 */
+    public function submit(string $page, string $action, array $fields): array
+    {
+        $html = $this->get($page)['body'];
+        preg_match('/name="csrf" value="([^"]+)"/', $html, $m);
+        return $this->req('POST', $action, $fields + ['csrf' => $m[1] ?? '']);
+    }
+    public function follow(array $r): array
+    {
+        for ($i = 0; $i < 10 && $r['location'] !== '' && in_array($r['status'], [301, 302, 303], true); $i++) $r = $this->get($r['location']);
+        return $r;
+    }
+    /** raju-auth 에 로그인 */
+    public function login(string $id, string $pw): array
+    {
+        return $this->follow($this->submit('/auth/login', '/auth/login', ['act' => 'login', 'login_id' => $id, 'password' => $pw]));
+    }
+    /** 관리 API 에 들어간다: 401 이면 안내 주소를 따라 입장권을 거친 뒤 csrf 를 받아 둔다 */
+    public function enterBoard(): array
+    {
+        $r = $this->get('/board/api/boards');
+        if ($r['status'] === 401) {
+            $this->follow($this->get(json_decode($r['body'], true)['error']['url']));
+        }
+        $me = json_decode($this->get('/board/api/me')['body'], true)['data'] ?? [];
+        $this->csrf = (string)($me['csrf'] ?? '');
+        return $me;
+    }
+    /** 관리 API 부르기. 돌려주는 값: [상태, 본문 JSON] */
+    public function api(string $method, string $path, ?array $json = null): array
+    {
+        $h = ['X-CSRF-Token: ' . $this->csrf, 'Accept: application/json'];
+        if ($json !== null) $h[] = 'Content-Type: application/json';
+        $r = $this->req($method, '/board/api' . $path, $json === null ? null : json_encode($json, JSON_UNESCAPED_UNICODE), $h);
+        return [$r['status'], json_decode($r['body'], true) ?: ['raw' => $r['body']]];
+    }
+    public function upload(int $postId, string $file, string $kind, string $name): array
+    {
+        $r = $this->req('POST', "/board/api/posts/$postId/files", ['file' => new CURLFile($file, '', $name), 'kind' => $kind], ['X-CSRF-Token: ' . $this->csrf]);
+        return [$r['status'], json_decode($r['body'], true) ?: ['raw' => $r['body']]];
+    }
+}
+
+function pdo(): PDO
+{
+    global $db;
+    static $p = null;
+    return $p ??= new PDO("mysql:host={$db['host']};port={$db['port']};dbname={$db['name']};charset=utf8mb4", $db['user'], $db['pass'], [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
+}
+function one(string $sql, array $a = []): mixed
+{
+    $st = pdo()->prepare($sql);
+    $st->execute($a);
+    return $st->fetchColumn();
+}
+function err(array $r): string
+{
+    return json_encode($r[1], JSON_UNESCAPED_UNICODE);
+}
+
+// ---------- 1. 설치 ----------
+section('1. 설치');
+$inst = new Browser('installer');
+$r = $inst->get('/board/');
+ok($r['status'] === 302 && str_contains($r['location'], 'install'), '설치 전에는 설치 화면으로 보냄', $r['location']);
+$r = $inst->get('/board/install/');
+ok(str_contains($r['body'], 'raju-board 설치') && str_contains($r['body'], 'GD 와 WebP'), '설치 화면과 환경 점검', $r['body']);
+$r = $inst->submit('/board/install/', '/board/install/', ['host' => "{$db['host']}:{$db['port']}", 'name' => $DBNAME, 'user' => $db['user'], 'pass' => $db['pass'],
+    'auth_prefix' => 'au_', 'auth_url' => '/auth', 'attach_dir' => "$WWW/attach", 'attach_url' => '/attach', 'site_name' => '시험교회', 'samples' => '1']);
+ok(str_contains($r['body'], 'raju-auth 를 찾지 못했습니다'), 'raju-auth 가 없으면 설치하지 않음', $r['body']);
+
+// raju-auth 설치 (그 저장소의 설치 화면으로)
+$ai = new Browser('auth-installer');
+$ai->get('/auth/install/');
+$ai->submit('/auth/install/', '/auth/install/', ['act' => 'check']);
+$ai->submit('/auth/install/', '/auth/install/', ['act' => 'db', 'host' => "{$db['host']}:{$db['port']}", 'name' => $DBNAME, 'user' => $db['user'], 'pass' => $db['pass'], 'prefix' => 'au_']);
+$r = $ai->submit('/auth/install/', '/auth/install/', ['act' => 'install', 'site' => '시험교회', 'aname' => '관리자', 'login' => 'admin', 'pw' => 'admin-pass-1', 'pw2' => 'admin-pass-1']);
+ok(str_contains($r['body'], '설치가 끝났습니다'), 'raju-auth 설치', $r['body']);
+
+$r = $inst->submit('/board/install/', '/board/install/', ['host' => "{$db['host']}:{$db['port']}", 'name' => $DBNAME, 'user' => $db['user'], 'pass' => $db['pass'],
+    'auth_prefix' => 'au_', 'auth_url' => '/auth', 'attach_dir' => "$WWW/board/files", 'attach_url' => '/attach', 'site_name' => '시험교회', 'samples' => '1']);
+ok(str_contains($r['body'], 'board 폴더 밖'), '파일 저장 폴더가 board 안이면 거절', $r['body']);
+$r = $inst->submit('/board/install/', '/board/install/', ['host' => "{$db['host']}:{$db['port']}", 'name' => $DBNAME, 'user' => $db['user'], 'pass' => $db['pass'],
+    'auth_prefix' => 'au_', 'auth_url' => '/auth', 'attach_dir' => "$WWW/attach", 'attach_url' => '/attach', 'site_name' => '시험교회', 'samples' => '1']);
+ok(str_contains($r['body'], '설치를 마쳤습니다'), 'raju-board 설치', $r['body']);
+ok(is_file("$WWW/board/data/config.php"), 'data/config.php 생김');
+$app = pdo()->query("SELECT * FROM au_apps WHERE code = 'board'")->fetch();
+ok($app && $app['signup_mode'] === 'open' && (int)$app['required_level'] === 1 && $app['callback_path'] === '/board/api/auth/callback', 'raju-auth 에 게시판으로 등록 (가입 즉시 사용, 수준 1)', json_encode($app));
+ok((int)one('SELECT COUNT(*) FROM rb_boards') === 4, '기본 게시판 네 개');
+ok(is_file("$WWW/attach/.htaccess") && is_file("$WWW/attach/prv/.htaccess") && str_contains((string)file_get_contents("$WWW/attach/prv/.htaccess"), 'Require all denied'), 'attach/ 와 보호 파일');
+$r = $inst->get('/board/install/');
+ok(str_contains($r['body'], '설치되어 있습니다') && str_contains($r['body'], '최신'), '다시 열면 "설치되어 있습니다", 구조 최신', $r['body']);
+ok($inst->get('/board/data/config.php')['status'] === 403 && $inst->get('/board/lib/db.php')['status'] === 403, '서버용 폴더는 열리지 않음 (시험 라우터 기준)');
+
+// ---------- 2. 로그인과 관리자 ----------
+section('2. 로그인');
+$A = new Browser('admin');
+$r = $A->get('/board/api/boards');
+$j = json_decode($r['body'], true);
+ok($r['status'] === 401 && $j['error']['code'] === 'login' && str_starts_with($j['error']['url'], '/auth/login?app=board'), '세션이 없으면 401 과 raju-auth 로그인 주소', $r['body']);
+$A->login('admin', 'admin-pass-1');
+$me = $A->enterBoard();
+ok(($me['me']['is_admin'] ?? false) === true && $A->csrf !== '', '최고관리자는 게시판 관리자로 들어옴', json_encode($me, JSON_UNESCAPED_UNICODE));
+ok((int)one('SELECT COUNT(*) FROM rb_users') === 1, '들어온 사람 목록(rb_users)에 기록');
+$r = $A->req('POST', '/board/api/boards', json_encode(['slug' => 'x', 'name' => 'x']), ['Content-Type: application/json']);
+ok($r['status'] === 403 && str_contains($r['body'], 'csrf'), 'CSRF 없는 변경 요청은 거절', $r['body']);
+[$s, $j] = $A->api('POST', '/boards', ['slug' => 'Bad Slug', 'name' => '잘못']);
+ok($s === 422, '게시판 주소 검사', err([$s, $j]));
+[$s, $j] = $A->api('POST', '/boards', ['slug' => 'admin', 'name' => '예약']);
+ok($s === 422, '예약된 주소는 거절');
+[$s, $j] = $A->api('POST', '/boards', ['slug' => 'members', 'name' => '교인 소식', 'kind' => 'normal', 'read_level' => 'member']);
+ok($s === 200 && $j['data']['read_level'] === 'member', '교인 전용 게시판 만들기', err([$s, $j]));
+$memberBoard = $j['data']['id'];
+[$s, $j] = $A->api('POST', '/boards', ['slug' => 'staff', 'name' => '교역자실', 'kind' => 'gallery', 'read_level' => 'private']);
+ok($s === 200, '비공개 갤러리 만들기', err([$s, $j]));
+$privBoard = $j['data']['id'];
+$notice = (int)one("SELECT id FROM rb_boards WHERE slug = 'notice'");
+$gallery = (int)one("SELECT id FROM rb_boards WHERE slug = 'gallery'");
+$video = (int)one("SELECT id FROM rb_boards WHERE slug = 'video'");
+$filesBoard = (int)one("SELECT id FROM rb_boards WHERE slug = 'files'");
+
+// 다른 사람들: 가입 (게시판은 가입 즉시 사용)
+$W = new Browser('writer');
+$W->submit('/auth/signup', '/auth/signup', ['login_id' => 'writer1', 'name' => '김작성', 'password' => 'writer-pass-1', 'password2' => 'writer-pass-1', 'email' => '']);
+$V = new Browser('visitor');
+$V->submit('/auth/signup', '/auth/signup', ['login_id' => 'visitor1', 'name' => '이방문', 'password' => 'visitor-pass-1', 'password2' => 'visitor-pass-1', 'email' => '']);
+pdo()->exec("UPDATE au_accounts SET member_status = 'verified', member_verified_at = NOW() WHERE login_id = 'writer1'");
+$wme = $W->enterBoard();
+ok(($wme['me']['name'] ?? '') === '김작성' && $wme['me']['is_admin'] === false, '가입한 사람은 사용 허가 없이 게시판에 들어옴 (관리자 아님)', json_encode($wme, JSON_UNESCAPED_UNICODE));
+$writerId = (int)$wme['me']['id'];
+[$s, $j] = $W->api('POST', '/posts', ['board_id' => $notice]);
+ok($s === 403, '역할이 없으면 글을 쓸 수 없음', err([$s, $j]));
+[$s, $j] = $W->api('POST', '/boards', ['slug' => 'mine', 'name' => '내 게시판']);
+ok($s === 403, '관리자가 아니면 게시판을 만들 수 없음');
+
+[$s, $j] = $A->api('GET', '/users?q=' . rawurlencode('김'));
+ok($s === 200 && count($j['data']) === 1 && $j['data'][0]['account_id'] === $writerId, '역할 줄 사람 찾기 (들어온 적 있는 사람)', err([$s, $j]));
+[$s, $j] = $A->api('POST', "/boards/$notice/members", ['account_id' => $writerId, 'role' => 'writer']);
+ok($s === 200 && $j['data'][0]['role'] === 'writer', '공지 게시판 작성자로 지정', err([$s, $j]));
+[$s, $j] = $A->api('POST', "/boards/$gallery/members", ['account_id' => $writerId, 'role' => 'editor']);
+[$s, $j] = $A->api('POST', "/boards/$filesBoard/members", ['account_id' => $writerId, 'role' => 'writer']);
+[$s, $j] = $A->api('POST', "/boards/$notice/members", ['account_id' => 99999, 'role' => 'writer']);
+ok($s === 422, '들어온 적 없는 계정은 지정할 수 없음 (초대 링크 안내)', err([$s, $j]));
+[$s, $j] = $A->api('POST', "/boards/$privBoard/invite", ['role' => 'reader']);
+ok($s === 200 && str_starts_with($j['data']['url'], '/auth/invite?t='), '비공개 게시판 열람자 초대 링크', err([$s, $j]));
+$invite = $j['data']['url'];
+
+// ---------- 3. 글쓰기 ----------
+section('3. 글쓰기');
+[$s, $j] = $W->api('GET', '/boards');
+ok($s === 200 && count($j['data']) === 3, '작성자에게는 역할이 있는 게시판만 보임', err([$s, $j]));
+[$s, $j] = $W->api('POST', '/posts', ['board_id' => $notice]);
+ok($s === 200 && $j['data']['status'] === 'draft', '새 글은 임시 저장 글로 시작', err([$s, $j]));
+$p1 = $j['data']['id'];
+[$s, $j] = $W->api('PUT', "/posts/$p1", ['title' => '성탄 예배 안내', 'body' => '<p style="color:red;text-align:center" onclick="alert(1)">12월 24일 <strong>저녁 7시</strong></p><script>alert(1)</script><a href="javascript:alert(1)">링크</a><img src="x" onerror="alert(1)"><iframe src="https://evil.example/x"></iframe><iframe src="https://www.youtube.com/embed/dQw4w9WgXcQ"></iframe>']);
+$body = $j['data']['body'] ?? '';
+ok($s === 200 && $j['data']['state'] === 'draft', '임시 저장', err([$s, $j]));
+ok(!str_contains($body, 'script') && !str_contains($body, 'onclick') && !str_contains($body, 'javascript:') && !str_contains($body, 'onerror') && !str_contains($body, 'evil.example'),
+    '본문 정리: 스크립트·이벤트·javascript:·외부 iframe 제거', $body);
+ok(str_contains($body, 'text-align: center') && !str_contains($body, 'color') && str_contains($body, '<strong>저녁 7시</strong>') && str_contains($body, 'youtube-nocookie.com/embed/dQw4w9WgXcQ'),
+    '본문 정리: 허용한 것은 남김 (가운데 정렬, 굵게, 유튜브는 nocookie 로)', $body);
+$anon = new Browser('anon');
+ok($anon->get("/board/notice/$p1")['status'] === 404, '임시 저장 글은 방문자에게 보이지 않음');
+ok(str_contains($W->get("/board/notice/$p1")['body'], '임시 저장된 글입니다'), '작성자는 미리보기로 봄');
+[$s, $j] = $W->api('PUT', "/posts/$p1", ['pinned' => true]);
+ok($s === 422, '작성자는 상단 고정을 할 수 없음', err([$s, $j]));
+[$s, $j] = $W->api('PUT', "/posts/$p1", ['status' => 'published']);
+ok($s === 200 && $j['data']['state'] === 'published' && $j['data']['published_at'] !== null, '게시하면 게시 시각이 정해짐', err([$s, $j]));
+$r = $anon->get("/board/notice/$p1");
+ok($r['status'] === 200 && str_contains($r['body'], '성탄 예배 안내') && str_contains($r['body'], 'og:title'), '방문자가 글을 봄 (미리보기 og 태그)', $r['body']);
+ok(!str_contains($anon->get("/board/notice")['body'], 'name="csrf"'), '로그인하지 않은 방문자에게는 로그아웃 양식이 없음');
+$anon->get("/board/notice/$p1");
+ok((int)one('SELECT views FROM rb_posts WHERE id = ?', [$p1]) >= 1, '조회수');
+
+// 예약 게시
+[$s, $j] = $W->api('POST', '/posts', ['board_id' => $notice, 'title' => '새해 예배', 'body' => '<p>1월 1일</p>', 'status' => 'published', 'published_at' => date('Y-m-d H:i', strtotime('+2 days'))]);
+ok($s === 200 && $j['data']['state'] === 'scheduled', '예약 게시', err([$s, $j]));
+$p2 = $j['data']['id'];
+ok(!str_contains($anon->get('/board/notice')['body'], '새해 예배') && $anon->get("/board/notice/$p2")['status'] === 404, '예약 글은 시각 전에는 보이지 않음');
+pdo()->exec("UPDATE rb_posts SET published_at = NOW() - INTERVAL 1 MINUTE WHERE id = $p2");
+ok(str_contains($anon->get('/board/notice')['body'], '새해 예배'), '시각이 지나면 예약 작업 없이 보임');
+
+// 다른 작성자의 글은 고칠 수 없음, 관리자는 고정 가능
+[$s, $j] = $A->api('POST', '/posts', ['board_id' => $notice, 'title' => '관리자 공지', 'body' => '<p>필독</p>', 'status' => 'published', 'pinned' => true]);
+ok($s === 200 && $j['data']['pinned'] === true, '관리자는 상단 고정 글을 씀', err([$s, $j]));
+$p3 = $j['data']['id'];
+[$s, $j] = $W->api('PUT', "/posts/$p3", ['title' => '바꿈']);
+ok($s === 403, '작성자는 남의 글을 고칠 수 없음', err([$s, $j]));
+$html = $anon->get('/board/notice')['body'];
+ok(preg_match('/class="pinned".*관리자 공지/s', $html) === 1 && strpos($html, '관리자 공지') < strpos($html, '성탄 예배 안내'), '상단 고정 글이 목록 맨 위', $html);
+[$s, $j] = $A->api('GET', '/posts?status=scheduled');
+ok($s === 200 && $j['data']['total'] === 0, '관리 목록: 예약 글 상태 거르기');
+
+// ---------- 4. 사진 ----------
+section('4. 사진');
+$img = sys_get_temp_dir() . '/rb-test.jpg';
+$im = imagecreatetruecolor(3000, 2000);
+imagefill($im, 0, 0, imagecolorallocate($im, 40, 120, 90));
+imagejpeg($im, $img, 90);
+imagedestroy($im);
+[$s, $j] = $W->api('POST', '/posts', ['board_id' => $gallery, 'title' => '성탄 사진']);
+$g1 = $j['data']['id'];
+[$s, $j] = $W->upload($g1, $img, 'image', '성탄 1.jpg');
+ok($s === 200 && $j['data']['width'] === 1920 && $j['data']['height'] === 1280 && str_ends_with($j['data']['name'], '.webp'), '사진을 WebP 보기용 1920px 로 줄임', err([$s, $j]));
+$f1 = $j['data'];
+ok(str_starts_with($f1['url'], '/attach/pub/') && str_starts_with($f1['thumb'], '/attach/pub/'), '공개 게시판 사진은 attach/pub 에서 바로 열림');
+$r = $anon->get($f1['thumb']);
+[$tw] = getimagesizefromstring($r['body']) ?: [0];
+ok($r['status'] === 200 && $tw === 480, '목록용 사진 480px', (string)$r['status']);
+$files = glob("$WWW/attach/pub/*/*/*") ?: [];
+ok(count($files) === 2 && !array_filter($files, fn($f) => str_ends_with($f, '.jpg')), '원본은 남기지 않음 (WebP 두 장만)', implode(', ', $files));
+[$s, $j] = $W->upload($g1, $img, 'image', '성탄 2.jpg');
+$f2 = $j['data'];
+[$s, $j] = $W->api('PUT', "/posts/$g1/files/order", ['ids' => [$f2['id'], $f1['id']]]);
+ok($s === 200 && $j['data'][0]['id'] === $f2['id'], '사진 순서 바꾸기', err([$s, $j]));
+[$s, $j] = $W->api('PUT', "/posts/$g1", ['cover_file_id' => $f2['id'], 'status' => 'published']);
+ok($s === 200 && $j['data']['cover_file_id'] === $f2['id'], '대표 사진 고르고 게시', err([$s, $j]));
+$fake = sys_get_temp_dir() . '/rb-fake.jpg';
+file_put_contents($fake, '<?php echo "hi";');
+[$s, $j] = $W->upload($g1, $fake, 'image', 'evil.jpg');
+ok($s === 422, '사진이 아닌 파일은 사진으로 올릴 수 없음', err([$s, $j]));
+ok(str_contains($anon->get('/board/gallery')['body'], $f2['thumb']), '갤러리 목록에 대표 사진');
+$r = $anon->get($f2['inline']);
+ok($f2['inline'] === '/board/file/' . $f2['id'] && $r['status'] === 302 && $r['location'] === $f2['url'], '본문용 주소(file/{번호})는 공개 사진이면 attach 주소로 넘김', $r['status'] . ' ' . $r['location']);
+[$s, $j] = $W->api('PUT', "/posts/$g1", ['body' => '<p>사진</p><img src="' . $f2['inline'] . '" alt="">']);
+ok($s === 200 && str_contains($j['data']['body'], 'src="' . $f2['inline'] . '"'), '본문에 넣은 사진 주소는 정리 뒤에도 남음', err([$s, $j]));
+
+// 비공개 갤러리: prv 에 저장, file/{번호} 로 권한 확인
+[$s, $j] = $A->api('POST', '/posts', ['board_id' => $privBoard, 'title' => '교역자 수련회']);
+$g2 = $j['data']['id'];
+[$s, $j] = $A->upload($g2, $img, 'image', '수련회.jpg');
+$pf = $j['data'];
+[$s, $j] = $A->api('PUT', "/posts/$g2", ['status' => 'published']);
+ok(str_starts_with($pf['url'], '/board/file/'), '비공개 게시판 사진은 file/{번호} 주소', $pf['url']);
+$r = $anon->get($pf['url']);
+ok($r['status'] === 303 && str_contains($r['location'], '/board/login'), '로그인 안 한 방문자는 비공개 사진을 못 봄', $r['status'] . ' ' . $r['location']);
+ok($A->get($pf['url'])['status'] === 200 && str_contains($A->get($pf['url'])['type'], 'image/webp'), '관리자는 비공개 사진을 봄');
+$V->login('visitor1', 'visitor-pass-1');
+$V->follow($V->get('/board/login?r=/board/staff'));
+ok($V->get('/board/staff')['status'] === 403 && $V->get($pf['url'])['status'] === 403, '역할이 없는 회원도 비공개 게시판·사진을 못 봄');
+$r = $V->follow($V->submit($invite, $invite, ['act' => 'accept']));
+$V->follow($V->get('/board/login?r=/board/staff'));
+ok(one('SELECT role FROM rb_board_members WHERE board_id = ? AND account_id = (SELECT id FROM au_accounts WHERE login_id = ?)', [$privBoard, 'visitor1']) === 'reader',
+    '초대 링크를 수락하면 다음 입장 때 열람자 역할이 적용됨', $r['body']);
+ok(one("SELECT member_status FROM au_accounts WHERE login_id = 'visitor1'") === 'verified', '초대 수락은 교인 확인도 함께 함 (raju-auth 규칙)');
+ok($V->get('/board/staff')['status'] === 200 && $V->get($pf['url'])['status'] === 200, '열람자는 비공개 게시판과 사진을 봄');
+
+// 공개 → 비공개로 바꾸면 사진을 prv 로 옮김
+[$s, $j] = $A->api('PUT', "/boards/$gallery", ['read_level' => 'login']);
+$moved = pdo()->query("SELECT DISTINCT area FROM rb_files WHERE board_id = $gallery")->fetchAll(PDO::FETCH_COLUMN);
+ok($s === 200 && $moved === ['prv'] && !glob("$WWW/attach/pub/*/*/*"), '공개 게시판을 로그인 전용으로 바꾸면 사진이 prv 로 옮겨짐', err([$s, $j]) . json_encode($moved));
+ok($anon->get('/board/gallery')['status'] === 401, '로그인 전용 게시판은 방문자에게 로그인 안내');
+[$s, $j] = $A->api('PUT', "/boards/$gallery", ['read_level' => 'public']);
+ok((int)one("SELECT COUNT(*) FROM rb_files WHERE board_id = $gallery AND area = 'pub'") === 2, '다시 공개로 바꾸면 pub 으로');
+
+// ---------- 5. 교인 전용, 영상, 자료실 ----------
+section('5. 게시판 종류와 읽기 권한');
+[$s, $j] = $A->api('POST', '/posts', ['board_id' => $memberBoard, 'title' => '구역 모임', 'body' => '<p>교인만</p>', 'status' => 'published']);
+$m1 = $j['data']['id'];
+ok($anon->get('/board/members')['status'] === 401, '교인 전용: 방문자는 로그인 안내');
+$G = new Browser('guest');
+$G->submit('/auth/signup', '/auth/signup', ['login_id' => 'guest1', 'name' => '박손님', 'password' => 'guest-pass-1', 'password2' => 'guest-pass-1', 'email' => '']);
+$G->follow($G->get('/board/login?r=/board/members'));
+ok($G->get('/board/members')['status'] === 403 && str_contains($G->get('/board/members')['body'], '교인 확인'), '교인 전용: 교인 확인 전 회원은 못 봄 (안내 글)');
+$W->follow($W->get('/board/login?r=/board/members'));
+$W->enterBoard(); // 다시 들어오면 세션과 csrf 가 새로 생긴다
+ok($W->get("/board/members/$m1")['status'] === 200, '교인 전용: 교인 확인 회원은 봄');
+
+[$s, $j] = $A->api('POST', '/posts', ['board_id' => $video, 'title' => '주일 설교', 'status' => 'published']);
+ok($s === 422, '영상 게시판 글은 유튜브 주소가 필요', err([$s, $j]));
+[$s, $j] = $A->api('POST', '/posts', ['board_id' => $video, 'title' => '주일 설교', 'video_url' => 'https://youtu.be/dQw4w9WgXcQ?si=abc', 'status' => 'published']);
+ok($s === 200 && $j['data']['video_id'] === 'dQw4w9WgXcQ', '여러 모양의 유튜브 주소에서 영상 번호를 꺼냄', err([$s, $j]));
+$r = $anon->get('/board/video/' . $j['data']['id']);
+ok(str_contains($r['body'], 'youtube-nocookie.com/embed/dQw4w9WgXcQ') && str_contains($r['body'], 'i.ytimg.com/vi/dQw4w9WgXcQ'), '영상 글: nocookie 로 넣고 미리보기 썸네일');
+
+[$s, $j] = $W->api('POST', '/posts', ['board_id' => $filesBoard, 'title' => '주보 양식']);
+$d1 = $j['data']['id'];
+$doc = sys_get_temp_dir() . '/rb-doc.pdf';
+file_put_contents($doc, "%PDF-1.4\n%test\n");
+[$s, $j] = $W->upload($d1, $doc, 'file', '12월 주보 양식.pdf');
+ok($s === 200 && str_starts_with($j['data']['url'], '/board/file/'), '자료실 첨부는 file/{번호} 로 내려받음', err([$s, $j]));
+$att = $j['data'];
+[$s, $j] = $W->upload($d1, $fake, 'file', 'shell.php');
+ok($s === 422, '.php 는 올릴 수 없음', err([$s, $j]));
+[$s, $j] = $W->upload($d1, $fake, 'file', 'page.html');
+ok($s === 422, '.html 은 올릴 수 없음');
+$W->api('PUT', "/posts/$d1", ['status' => 'published']);
+$r = $anon->get($att['url']);
+ok($r['status'] === 200 && str_contains($r['body'], '%PDF') && (int)one('SELECT downloads FROM rb_files WHERE id = ?', [$att['id']]) === 1, '방문자가 공개 자료실 파일을 내려받음 (횟수 기록)');
+ok($anon->get('/attach/prv/' . one('SELECT path FROM rb_files WHERE id = ?', [$att['id']]))['status'] === 403, 'attach/prv 는 바로 열리지 않음');
+
+// ---------- 6. 휴지통 ----------
+section('6. 휴지통');
+[$s, $j] = $W->api('DELETE', "/posts/$p1");
+ok($s === 200 && $anon->get("/board/notice/$p1")['status'] === 404, '지운 글은 방문자에게 안 보임');
+[$s, $j] = $W->api('GET', '/posts?status=trash');
+ok($s === 200 && $j['data']['total'] === 1, '휴지통 목록', err([$s, $j]));
+[$s, $j] = $W->api('POST', "/posts/$p1/destroy");
+ok($s === 403, '작성자는 완전히 지울 수 없음 (편집자 이상)');
+[$s, $j] = $W->api('POST', "/posts/$p1/restore");
+ok($s === 200 && $anon->get("/board/notice/$p1")['status'] === 200, '되살리기');
+$W->api('DELETE', "/posts/$d1");
+pdo()->exec("UPDATE rb_posts SET deleted_at = NOW() - INTERVAL 40 DAY WHERE id = $d1");
+pdo()->exec("DELETE FROM rb_meta WHERE k = 'last_purge'");
+$path = "$WWW/attach/prv/" . one('SELECT path FROM rb_files WHERE id = ?', [$att['id']]);
+$A->api('GET', '/boards');
+ok(!one('SELECT 1 FROM rb_posts WHERE id = ?', [$d1]) && !is_file($path), '휴지통 기한(30일)이 지난 글은 파일까지 지움 (관리 화면을 열 때)');
+
+// ---------- 7. 사이트에서 쓰기 ----------
+section('7. 사이트 화면에서 쓰기 (embed.php, 사이트 틀)');
+file_put_contents("$WWW/site-latest.php", '<?php require __DIR__ . "/board/embed.php"; function e($s) { return "site-e"; } header("Content-Type: application/json");
+echo json_encode(["notice" => rb_latest("notice", 5), "photos" => rb_latest_photos("gallery", 4), "staff" => rb_latest("staff"), "boards" => rb_boards()], JSON_UNESCAPED_UNICODE);');
+$r = $anon->get('/site-latest.php');
+$j = json_decode($r['body'], true);
+ok(is_array($j) && count($j['notice']) === 3 && count($j['photos']) === 1 && $j['staff'] === [], 'rb_latest: 공개 게시판의 게시 글만, 비공개는 빈 배열 (사이트의 e() 함수와 겹치지 않음)', $r['body']);
+ok(is_array($j) && !in_array('staff', array_column($j['boards'], 'slug'), true), 'rb_boards: 공개 게시판만');
+file_put_contents("$WWW/theme.php", '<html><head><title><?= htmlspecialchars($rb_title) ?></title><?= $rb_head ?></head><body><header>SITE-HEADER <?= $rb_auth ?></header><?= $rb_content ?></body></html>');
+$cfgFile = "$WWW/board/data/config.php";
+$cfg = require $cfgFile;
+$cfg['layout'] = 'theme.php';
+file_put_contents($cfgFile, '<?php return ' . var_export($cfg, true) . ';');
+$r = $anon->get('/board/notice');
+ok(str_contains($r['body'], 'SITE-HEADER') && str_contains($r['body'], '성탄 예배 안내') && str_contains($r['body'], '/board/login'), '사이트 틀 안에 게시판이 들어감', $r['body']);
+
+// 포인트 색: 설정하면 화면 머리에 들어가고, 밝은 색은 글자용으로 어둡게 맞춘다
+[$s, $j] = $A->api('PUT', '/settings', ['accent_color' => 'red']);
+ok($s === 422, '포인트 색은 #rrggbb 만', err([$s, $j]));
+[$s, $j] = $A->api('PUT', '/settings', ['accent_color' => '#f2c94c']);
+$r = $anon->get('/board/notice');
+ok($s === 200 && str_contains($r['body'], '--rb-accent:#f2c94c;--rb-accent-ink:#172033;--rb-accent-text:#'), '밝은 포인트 색: 버튼 글자는 어둡게, 글자용 색은 따로', substr($r['body'], 0, 600));
+[$s, $j] = $A->api('GET', '/me');
+ok(($j['data']['accent']['accent'] ?? '') === '#f2c94c' && $j['data']['accent']['text'] !== '#f2c94c', '관리 화면도 같은 색을 받음', err([$s, $j]));
+$A->api('PUT', '/settings', ['accent_color' => '']);
+ok(!str_contains($anon->get('/board/notice')['body'], '--rb-accent:'), '비우면 기본 색 (사이트 CSS 가 정할 수 있음)');
+
+// ---------- 8. 저장공간 관리 ----------
+section('8. 저장공간 관리');
+[$s, $j] = $W->api('GET', '/storage');
+ok($s === 403, '저장공간 관리는 관리자만', err([$s, $j]));
+[$s, $j] = $A->api('GET', '/storage');
+$sum0 = $j['data'] ?? [];
+ok($s === 200 && $sum0['used'] > 0 && $sum0['kinds']['image']['count'] >= 2 && $sum0['level'] === 'ok' && is_array($sum0['boards']), '사용량: 전체·종류별·게시판별', err([$s, $j]));
+ok(($sum0['db']['board'] ?? 0) > 0, 'DB 크기 (게시판 표)', json_encode($sum0['db'] ?? null));
+
+// 본문에서 쓰지 않는 사진: 갤러리가 아닌 게시판에 사진 두 장, 본문에는 한 장만
+[$s, $j] = $A->api('POST', '/posts', ['board_id' => $notice, 'title' => '정리 시험']);
+$sp = $j['data']['id'];
+[, $j] = $A->upload($sp, $img, 'image', '안 씀.jpg');
+$unusedId = $j['data']['id'];
+[, $j] = $A->upload($sp, $img, 'image', '씀.jpg');
+$usedImg = $j['data'];
+[, $j] = $A->upload($sp, $img, 'image', '파일 없음.jpg');
+$missingId = $j['data']['id'];
+$A->api('PUT', "/posts/$sp", ['body' => '<p>본문</p><img src="' . $usedImg['inline'] . '" alt="">', 'status' => 'published']);
+pdo()->exec("UPDATE rb_files SET created_at = NOW() - INTERVAL 2 DAY WHERE post_id = $sp");
+// 파일 없는 기록, 고아 파일
+$mf = pdo()->query("SELECT area, path FROM rb_files WHERE id = $missingId")->fetch(PDO::FETCH_ASSOC);
+@unlink("$WWW/attach/{$mf['area']}/{$mf['path']}");
+@mkdir("$WWW/attach/prv/2025/01", 0777, true);
+file_put_contents("$WWW/attach/prv/2025/01/orphan.bin", str_repeat('x', 5000));
+touch("$WWW/attach/prv/2025/01/orphan.bin", time() - 7200);
+file_put_contents("$WWW/attach/prv/2025/01/fresh.bin", 'x');
+[$s, $j] = $A->api('GET', '/storage/scan');
+$sc = $j['data'] ?? [];
+$unusedIds = array_column($sc['unused']['items'] ?? [], 'id');
+ok(in_array($unusedId, $unusedIds, true) && !in_array($usedImg['id'], $unusedIds, true),
+    '본문에서 쓰지 않는 사진만 후보 (본문에 넣은 사진, 갤러리 사진은 제외)', json_encode($unusedIds));
+ok(in_array('prv/2025/01/orphan.bin', array_column($sc['orphans']['items'] ?? [], 'path'), true) && !in_array('prv/2025/01/fresh.bin', array_column($sc['orphans']['items'], 'path'), true),
+    '기록 없는 파일(고아)은 후보, 방금 생긴 파일은 제외', json_encode($sc['orphans'] ?? null));
+ok(in_array($missingId, array_column($sc['missing']['items'] ?? [], 'id'), true), '파일이 없는 기록', json_encode($sc['missing'] ?? null));
+
+[$s, $j] = $A->api('POST', '/storage/clean', [
+    'unused' => [$unusedId, $usedImg['id']], 'missing' => [$missingId, $usedImg['id']],
+    'orphans' => ['prv/2025/01/orphan.bin', 'prv/2025/01/fresh.bin', '../board/index.php', 'prv/../../board/index.php', 'pub/index.html', 'prv/' . $usedImg['id']],
+]);
+ok($s === 200 && $j['data']['unused'] === 1 && $j['data']['missing'] === 1 && $j['data']['orphans'] === 1, '고른 것만 정리 (보낸 목록을 다시 확인)', err([$s, $j]));
+ok(!one("SELECT 1 FROM rb_files WHERE id IN ($unusedId, $missingId)") && one("SELECT 1 FROM rb_files WHERE id = {$usedImg['id']}") && $anon->get($usedImg['inline'])['status'] === 302,
+    '쓰지 않는 사진과 빈 기록만 지우고 본문의 사진은 남김');
+ok(!is_file("$WWW/attach/prv/2025/01/orphan.bin") && is_file("$WWW/attach/prv/2025/01/fresh.bin") && is_file("$WWW/board/index.php") && is_file("$WWW/attach/pub/index.html"),
+    '고아 파일만 지우고, 방금 생긴 파일·코드·보호 파일은 그대로');
+
+// 휴지통 지금 비우기
+$A->api('DELETE', "/posts/$sp");
+[$s, $j] = $A->api('GET', '/storage');
+$trashBefore = $j['data']['trash']['posts'];
+[$s, $j] = $A->api('POST', '/storage/empty-trash');
+ok($s === 200 && $trashBefore >= 1 && $j['data']['posts'] >= $trashBefore && $j['data']['summary']['trash']['posts'] === 0 && $j['data']['bytes'] > 0, '휴지통 지금 비우기 (사진도 함께)', err([$s, $j]));
+[$s, $j] = $A->api('GET', '/storage/files?kind=image');
+$sizes = array_column($j['data']['items'] ?? [], 'size');
+$sorted = $sizes;
+rsort($sorted);
+ok($s === 200 && $sizes && $sizes === $sorted && isset($j['data']['items'][0]['board_name']), '큰 파일 목록 (크기순, 게시판·글 함께)', err([$s, $j]));
+[$s, $j] = $A->api('GET', '/me');
+ok(($j['data']['storage']['level'] ?? '') === 'ok', '관리자의 /me 에 저장공간 단계', err([$s, $j]));
+$A->api('PUT', '/settings', ['quota_mb' => 100]);
+pdo()->exec("UPDATE rb_files SET size = 90 * 1048576 ORDER BY id LIMIT 1");
+[$s, $j] = $A->api('GET', '/me');
+ok(($j['data']['storage']['level'] ?? '') === 'warn' || ($j['data']['storage']['level'] ?? '') === 'full', '80% 넘으면 경고 단계', err([$s, $j]));
+$A->api('PUT', '/settings', ['quota_mb' => 10240]);
+
+// ---------- 9. 로그아웃·정지 즉시 반영 ----------
+section('9. 로그아웃과 정지');
+$r = $W->get('/board/notice');
+preg_match('/name="csrf" value="([^"]+)"/', $r['body'], $m);
+$r = $W->req('POST', '/board/logout', ['csrf' => $m[1] ?? '', 'r' => '/board/notice']);
+ok($r['status'] === 303 && str_starts_with($r['location'], '/auth/logout?app=board') && str_contains($r['location'], 'next='), '로그아웃은 raju-auth 로그아웃으로 보냄', $r['location']);
+pdo()->exec("UPDATE au_accounts SET status = 'suspended' WHERE login_id = 'visitor1'");
+ok($V->get('/board/staff')['status'] === 401, 'raju-auth 에서 정지하면 다음 요청부터 막힘');
+pdo()->exec("UPDATE au_sessions SET reauth_at = NOW() - INTERVAL 9 HOUR WHERE account_id = (SELECT id FROM au_accounts WHERE login_id = 'admin')");
+[$s, $j] = $A->api('GET', '/boards');
+ok($s === 401 && $j['error']['code'] === 'reauth', '관리 API 는 보안 수준 2 (8시간 지나면 비밀번호 재확인)', err([$s, $j]));
+
+// ---------- 10. 관리 화면 ----------
+section('10. 관리 화면 (Svelte 빌드)');
+if (!is_file("$ROOT/server/admin/index.html")) {
+    echo "  (건너뜀: 관리 화면을 빌드하지 않았습니다. cd admin && npm run build)\n";
+} else {
+    $r = $anon->get('/board/admin/');
+    preg_match('#\./_app/immutable/entry/start\.[\w-]+\.js#', $r['body'], $m);
+    ok($r['status'] === 200 && str_contains($r['type'], 'text/html') && $m, '관리 화면 index.html (상대 주소라 어느 폴더에 설치해도 동작)', substr($r['body'], 0, 400));
+    $asset = $m ? '/board/admin/' . substr($m[0], 2) : '';
+    ok($asset !== '' && $anon->get($asset)['status'] === 200, '관리 화면 파일', $asset);
+}
+
+echo "\n" . ($fail ? "실패 $fail, " : '') . "통과 $pass\n";
+
+// 시험이 끝난 뒤 시험 사이트를 띄워 둔다 (관리 화면을 브라우저로 볼 때): php tests/run.php --serve
+if (in_array('--serve', $argv, true)) {
+    pdo()->exec("UPDATE au_accounts SET status = 'active' WHERE login_id = 'visitor1'");
+    echo "\n시험 사이트: $BASE/board/   관리 화면: $BASE/board/admin/\n시험 계정: admin / admin-pass-1 (관리자), writer1 / writer-pass-1 (작성자)\nCtrl+C 로 끝냅니다.\n";
+    while (true) sleep(3600);
+}
+exit($fail ? 1 : 0);

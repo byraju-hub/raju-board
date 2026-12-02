@@ -1,0 +1,241 @@
+/* raju-board 방문자 화면.
+   흰 바탕, 회색 실선, 사이트마다 정하는 포인트 색 하나. 글꼴을 내려받지 않고, 아이콘은 Lucide 선 아이콘(lib/icons.php).
+   포인트 색: 관리 화면 [설정]에서 정하거나, 사이트 CSS 에서 덮어쓴다.
+     :root { --rb-accent: #1d5b8f; }            ← 버튼·고정 표시·현재 쪽
+     :root { --rb-accent-text: #164a75; }       ← 흰 바탕의 글자로 쓸 때 (밝은 색이면 더 어둡게)
+   글꼴: :root { --rb-font: "Pretendard", sans-serif; } */
+:root {
+  --rb-accent: #2f4a8a;
+  --rb-accent-ink: #fff;
+  --rb-accent-text: var(--rb-accent);
+  --rb-accent-tint: color-mix(in srgb, var(--rb-accent) 9%, #fff);
+  --rb-accent-hover: color-mix(in srgb, var(--rb-accent) 85%, #000);
+  --rb-ink: #172033;
+  --rb-ink-2: #465067;
+  --rb-muted: #646d81;
+  --rb-line: #e4e7ee;
+  --rb-line-strong: #c8ceda;
+  --rb-raised: #f4f5f8;
+  --rb-warn-bg: #fdf2da;
+  --rb-warn-ink: #754700;
+  --rb-r-s: 8px;
+  --rb-r-m: 12px;
+  --rb-font: "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif;
+  --rb-max: 1080px;
+  --rb-ease: cubic-bezier(.22, 1, .36, 1);
+  /* 예전 이름 (사이트 틀에서 쓰던 값) */
+  --rb-text: var(--rb-ink);
+  --rb-bg-soft: var(--rb-raised);
+}
+
+.rb, .rb-default {
+  font-family: var(--rb-font); color: var(--rb-ink); font-size: 16px; line-height: 1.6;
+  font-variant-numeric: tabular-nums; word-break: keep-all; overflow-wrap: break-word;
+}
+.rb *, .rb *::before, .rb *::after, .rb-default *, .rb-default *::before, .rb-default *::after { box-sizing: border-box; }
+.rb a { color: inherit; text-decoration: none; text-underline-offset: 3px; }
+.rb a:focus-visible, .rb button:focus-visible, .rb input:focus-visible, .rb-default a:focus-visible, .rb-default button:focus-visible {
+  outline: 2px solid var(--rb-accent); outline-offset: 2px; border-radius: 4px;
+}
+.rb ::selection { background: color-mix(in srgb, var(--rb-accent) 20%, #fff); }
+.rb-icon { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.rb-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ---------- 기본 틀 (사이트 틀이 없을 때) ---------- */
+.rb-default { margin: 0; background: #fff; }
+.rb-wrap { max-width: var(--rb-max); margin: 0 auto; padding: 0 24px; }
+.rb-top { border-bottom: 1px solid var(--rb-line); }
+.rb-top-in { display: flex; align-items: center; gap: 8px 32px; min-height: 64px; flex-wrap: wrap; }
+.rb-brand { font-weight: 600; font-size: 17px; color: var(--rb-ink); text-decoration: none; }
+.rb-menu { display: flex; gap: 4px; flex: 1; flex-wrap: wrap; }
+.rb-menu a {
+  display: inline-flex; align-items: center; min-height: 40px; padding: 0 12px; border-radius: var(--rb-r-s);
+  color: var(--rb-ink-2); font-size: 15px; font-weight: 500; text-decoration: none;
+  transition: background-color .15s var(--rb-ease), color .15s var(--rb-ease);
+}
+.rb-menu a:hover { background: var(--rb-raised); color: var(--rb-ink); }
+.rb-menu a[aria-current] { color: var(--rb-accent-text); background: var(--rb-accent-tint); }
+.rb-auth { display: flex; align-items: center; gap: 16px; font-size: 14px; color: var(--rb-ink-2); }
+.rb-auth a, .rb-auth button, .rb-me { display: inline-flex; align-items: center; gap: 6px; color: var(--rb-ink-2); text-decoration: none; }
+.rb-auth .rb-icon { width: 16px; height: 16px; color: var(--rb-muted); }
+.rb-auth a:hover, .rb-auth button:hover { color: var(--rb-ink); }
+.rb-logout { display: inline; margin: 0; }
+.rb-logout button { background: none; border: 0; padding: 0; font: inherit; cursor: pointer; }
+.rb-main { padding-top: 40px; padding-bottom: 80px; }
+
+/* ---------- 공통 ---------- */
+.rb-head { margin-bottom: 24px; }
+.rb-title { font-size: 26px; line-height: 1.35; font-weight: 600; margin: 0; text-wrap: balance; }
+.rb-desc { color: var(--rb-muted); margin: 8px 0 0; text-wrap: pretty; }
+.rb-meta { color: var(--rb-muted); font-size: 14px; display: inline-flex; align-items: center; gap: 4px 12px; flex-wrap: wrap; }
+.rb-meta .rb-icon { width: 15px; height: 15px; }
+.rb-meta > span { display: inline-flex; align-items: center; gap: 4px; }
+.rb-empty { color: var(--rb-muted); padding: 64px 0; margin: 0; text-align: center; border-top: 1px solid var(--rb-line-strong); }
+
+.rb-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; padding: 0 16px;
+  border: 1px solid var(--rb-line-strong); border-radius: var(--rb-r-s); background: #fff; color: var(--rb-ink);
+  font: inherit; font-size: 15px; font-weight: 500; text-decoration: none; cursor: pointer;
+  transition: background-color .15s var(--rb-ease), border-color .15s var(--rb-ease);
+}
+.rb .rb-btn { color: var(--rb-ink); text-decoration: none; }
+.rb-btn:hover { background: var(--rb-raised); }
+.rb-btn .rb-icon { width: 16px; height: 16px; }
+.rb .rb-btn.primary, .rb-btn.primary { background: var(--rb-accent); border-color: var(--rb-accent); color: var(--rb-accent-ink); }
+.rb-btn.primary:hover { background: var(--rb-accent-hover); border-color: var(--rb-accent-hover); }
+.rb-btn:active { transform: translateY(1px); }
+.rb-actions { display: flex; gap: 8px; flex-wrap: wrap; margin: 0; }
+.rb-notice { display: flex; gap: 8px; align-items: flex-start; background: var(--rb-warn-bg); color: var(--rb-warn-ink); border-radius: var(--rb-r-s); padding: 12px 16px; font-size: 15px; margin: 0 0 24px; }
+.rb-notice .rb-icon { margin-top: 2px; }
+
+/* ---------- 도구 줄: 찾기, 글쓰기 ---------- */
+.rb-tools { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; }
+.rb-count { color: var(--rb-muted); font-size: 14px; }
+.rb-tools-end { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.rb-search { position: relative; display: flex; }
+.rb-search .rb-icon { position: absolute; left: 12px; top: 11px; color: var(--rb-muted); pointer-events: none; }
+.rb-search input {
+  height: 40px; width: 240px; max-width: 100%; padding: 0 12px 0 38px; border: 1px solid var(--rb-line-strong); border-radius: var(--rb-r-s);
+  font: inherit; font-size: 15px; color: var(--rb-ink); background: #fff; caret-color: var(--rb-accent);
+  transition: border-color .15s var(--rb-ease);
+}
+.rb-search input:hover { border-color: #a9b2c4; }
+.rb-search input:focus-visible { outline: 2px solid var(--rb-accent); outline-offset: -1px; border-color: transparent; }
+.rb-search input::placeholder { color: var(--rb-muted); opacity: 1; }
+
+/* ---------- 줄 목록 (일반·자료실) ---------- */
+.rb-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rb-line-strong); }
+.rb-list li { border-bottom: 1px solid var(--rb-line); }
+.rb-list a { display: flex; align-items: center; gap: 16px; min-height: 56px; padding: 12px 4px; }
+.rb-list-title { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; }
+.rb-list-title > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transition: color .15s var(--rb-ease); }
+.rb-list a:hover .rb-list-title > span { color: var(--rb-accent-text); }
+.rb-list .rb-clip { color: var(--rb-muted); width: 16px; height: 16px; }
+.rb-pin { color: var(--rb-accent-text); width: 16px; height: 16px; }
+.rb-list li.pinned .rb-list-title > span { font-weight: 600; }
+.rb-list .rb-meta { flex: none; gap: 16px; }
+.rb-list .rb-meta .rb-date { min-width: 76px; text-align: right; }
+
+/* ---------- 사진·영상 칸 ---------- */
+.rb-grid { list-style: none; margin: 0; padding: 24px 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(232px, 1fr)); gap: 32px 20px; border-top: 1px solid var(--rb-line-strong); }
+.rb-grid a { display: flex; flex-direction: column; gap: 4px; }
+.rb-thumb { display: block; aspect-ratio: 4 / 3; background: var(--rb-raised); border-radius: var(--rb-r-m); overflow: hidden; position: relative; margin-bottom: 8px; }
+.rb-thumb.video { aspect-ratio: 16 / 9; }
+.rb-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; transition: opacity .2s var(--rb-ease); }
+.rb-thumb .rb-noimg { position: absolute; inset: 0; margin: auto; width: 28px; height: 28px; color: var(--rb-line-strong); }
+.rb-grid a:hover img { opacity: .9; }
+.rb-play {
+  position: absolute; left: 12px; bottom: 12px; width: 36px; height: 36px; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center; background: rgba(23, 32, 51, .72); color: #fff;
+}
+.rb-play .rb-icon { width: 16px; height: 16px; fill: currentColor; margin-left: 2px; }
+.rb-grid-title { font-weight: 500; display: flex; gap: 6px; align-items: flex-start; }
+.rb-grid-title > span { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; transition: color .15s var(--rb-ease); }
+.rb-grid-title .rb-pin { margin-top: 4px; }
+.rb-grid a:hover .rb-grid-title > span { color: var(--rb-accent-text); }
+
+/* ---------- 쪽 번호 ---------- */
+.rb-pager { display: flex; justify-content: center; align-items: center; gap: 4px; margin-top: 40px; flex-wrap: wrap; }
+.rb-pager a, .rb-pager strong {
+  min-width: 40px; height: 40px; display: inline-flex; align-items: center; justify-content: center; padding: 0 8px;
+  border-radius: var(--rb-r-s); font-size: 15px; color: var(--rb-ink-2); text-decoration: none;
+  transition: background-color .15s var(--rb-ease);
+}
+.rb-pager a:hover { background: var(--rb-raised); color: var(--rb-ink); }
+.rb-pager strong { background: var(--rb-accent-tint); color: var(--rb-accent-text); font-weight: 600; }
+
+/* ---------- 글 보기 ---------- */
+.rb-post { max-width: 760px; }
+.rb-crumb { display: inline-flex; align-items: center; gap: 4px; color: var(--rb-ink-2); font-size: 15px; margin-bottom: 12px; }
+.rb .rb-crumb:hover { color: var(--rb-accent-text); }
+.rb-crumb .rb-icon { width: 16px; height: 16px; }
+.rb-post-head { border-bottom: 1px solid var(--rb-line); padding-bottom: 20px; margin-bottom: 32px; }
+.rb-post-head .rb-title { font-size: 28px; margin-bottom: 12px; }
+.rb-body { font-size: 17px; line-height: 1.85; overflow-wrap: anywhere; }
+.rb-body > :first-child { margin-top: 0; }
+.rb-body p { margin: 0 0 1em; }
+.rb-body h2 { font-size: 21px; line-height: 1.4; font-weight: 600; margin: 1.8em 0 .6em; }
+.rb-body h3 { font-size: 18px; line-height: 1.45; font-weight: 600; margin: 1.6em 0 .5em; }
+.rb-body a { color: var(--rb-accent-text); text-decoration: underline; }
+.rb-body img { max-width: 100%; height: auto; border-radius: var(--rb-r-s); }
+.rb-body iframe { width: 100%; aspect-ratio: 16 / 9; height: auto; border: 0; border-radius: var(--rb-r-s); }
+.rb-body table { border-collapse: collapse; width: 100%; display: block; overflow-x: auto; font-size: 15px; }
+.rb-body th, .rb-body td { border-bottom: 1px solid var(--rb-line); padding: 8px 12px; text-align: left; }
+.rb-body th { border-bottom-color: var(--rb-line-strong); font-weight: 600; }
+.rb-body blockquote { margin: 1.4em 0; padding: 0 0 0 16px; border-left: 1px solid var(--rb-line-strong); color: var(--rb-ink-2); }
+.rb-body hr { border: 0; border-top: 1px solid var(--rb-line); margin: 2em 0; }
+.rb-video { aspect-ratio: 16 / 9; margin-bottom: 32px; background: #000; border-radius: var(--rb-r-m); overflow: hidden; }
+.rb-video iframe { width: 100%; height: 100%; border: 0; display: block; }
+.rb-photos { display: flex; flex-direction: column; gap: 24px; margin-bottom: 32px; }
+.rb-photos figure { margin: 0; }
+.rb-photos img { width: 100%; height: auto; display: block; border-radius: var(--rb-r-s); background: var(--rb-raised); }
+.rb-photos figcaption { color: var(--rb-muted); font-size: 15px; margin-top: 8px; }
+
+/* 첨부파일 */
+.rb-attach { margin-top: 48px; }
+.rb-attach h2 { display: flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 600; margin: 0 0 8px; color: var(--rb-ink-2); }
+.rb-attach h2 .rb-icon { width: 16px; height: 16px; color: var(--rb-muted); }
+.rb-attach ul { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rb-line-strong); }
+.rb-attach li { border-bottom: 1px solid var(--rb-line); }
+.rb-attach a { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 4px; }
+.rb-attach .rb-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transition: color .15s var(--rb-ease); }
+.rb-attach a:hover .rb-name { color: var(--rb-accent-text); }
+.rb-attach .rb-size { color: var(--rb-muted); font-size: 14px; }
+.rb-attach .rb-icon { color: var(--rb-muted); }
+.rb-attach a:hover .rb-icon { color: var(--rb-accent-text); }
+
+/* 이전·다음 글, 버튼 */
+.rb-post-foot { margin-top: 56px; display: flex; flex-direction: column; gap: 24px; }
+.rb-neighbors { border-top: 1px solid var(--rb-line-strong); }
+.rb-neighbors a { display: flex; align-items: center; gap: 16px; min-height: 52px; padding: 8px 4px; border-bottom: 1px solid var(--rb-line); }
+.rb-neighbors .rb-label { flex: none; display: inline-flex; align-items: center; gap: 4px; width: 84px; color: var(--rb-muted); font-size: 14px; }
+.rb-neighbors .rb-label .rb-icon { width: 16px; height: 16px; }
+.rb-neighbors .rb-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transition: color .15s var(--rb-ease); }
+.rb-neighbors a:hover .rb-name { color: var(--rb-accent-text); }
+.rb-post-foot .rb-actions { justify-content: space-between; }
+
+/* ---------- 게시판 목록 ---------- */
+.rb-boards { list-style: none; padding: 0; margin: 0; border-top: 1px solid var(--rb-line-strong); }
+.rb-boards li { border-bottom: 1px solid var(--rb-line); }
+.rb-boards a { display: flex; align-items: center; gap: 16px; min-height: 64px; padding: 12px 4px; }
+.rb-boards .rb-kind { color: var(--rb-muted); }
+.rb-boards .rb-name { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.rb-boards strong { font-weight: 500; transition: color .15s var(--rb-ease); }
+.rb-boards .rb-name span { color: var(--rb-muted); font-size: 14px; }
+.rb-boards .rb-go { color: var(--rb-line-strong); }
+.rb-boards a:hover strong { color: var(--rb-accent-text); }
+.rb-boards a:hover .rb-go { color: var(--rb-accent-text); }
+
+/* ---------- 안내 화면 ---------- */
+.rb-message { max-width: 480px; margin: 0 auto; padding: 48px 0; text-align: center; }
+.rb-message .rb-mark {
+  width: 48px; height: 48px; margin: 0 auto 20px; border-radius: var(--rb-r-m);
+  display: flex; align-items: center; justify-content: center; background: var(--rb-accent-tint); color: var(--rb-accent-text);
+}
+.rb-message .rb-mark .rb-icon { width: 24px; height: 24px; }
+.rb-message .rb-title { font-size: 22px; margin-bottom: 8px; }
+.rb-message p { color: var(--rb-ink-2); margin: 0 0 24px; text-wrap: pretty; }
+.rb-message .rb-actions { justify-content: center; }
+
+@media (max-width: 640px) {
+  .rb-wrap { padding: 0 16px; }
+  .rb-top-in { gap: 0 16px; padding-top: 8px; padding-bottom: 8px; }
+  .rb-menu { order: 3; flex: 0 0 calc(100% + 12px); overflow-x: auto; flex-wrap: nowrap; margin-left: -12px; scrollbar-width: none; }
+  .rb-main { padding-top: 24px; }
+  .rb-title { font-size: 22px; }
+  .rb-post-head .rb-title { font-size: 23px; }
+  .rb-body { font-size: 16px; }
+  .rb-tools { flex-direction: column-reverse; align-items: stretch; }
+  .rb-tools-end { justify-content: space-between; }
+  .rb-search { flex: 1; }
+  .rb-search input { width: 100%; }
+  .rb-list a { flex-direction: column; align-items: stretch; gap: 2px; }
+  .rb-list .rb-meta { font-size: 13px; }
+  .rb-list .rb-meta .rb-date { min-width: 0; text-align: left; }
+  .rb-grid { grid-template-columns: repeat(2, 1fr); gap: 24px 12px; padding-top: 16px; }
+  .rb-grid .rb-meta { font-size: 13px; }
+  .rb-neighbors .rb-label { width: auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rb *, .rb-default * { transition: none !important; }
+}
