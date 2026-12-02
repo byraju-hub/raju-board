@@ -228,6 +228,7 @@
 		min-height: 360px;
 		padding: 20px 24px 32px;
 		outline: none;
+		font-family: var(--content-font, inherit);
 		font-size: 16px;
 		line-height: 1.8;
 		overflow-wrap: anywhere;

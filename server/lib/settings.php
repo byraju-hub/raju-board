@@ -8,6 +8,7 @@ namespace RajuBoard;
 const RB_DEFAULT_SETTINGS = [
     'site_name' => '',               // 기본 틀의 제목 (사이트 틀을 쓰면 사이트가 정함)
     'accent_color' => '',            // 포인트 색 (#rrggbb). 비우면 기본 색, 또는 사이트 CSS 의 --rb-accent
+    'font' => '',                    // 글꼴 (RB_FONTS 의 키). 비우면 기기 글꼴, 'site' 면 사이트 틀의 글꼴
     'quota_mb' => 10240,             // 호스팅 용량 (저장공간 관리의 막대 기준)
     'upload_max_mb' => 50,           // 파일 한 개 최대 크기 (PHP 설정보다 크게 잡아도 PHP 값이 우선)
     'image_large' => 1920,           // 보기용 사진의 긴 변
@@ -52,6 +53,11 @@ function settings_update(array $in): ?string
         $c = strtolower(in_str($in, 'accent_color', 7));
         if ($c !== '' && !preg_match('/^#[0-9a-f]{6}$/', $c)) return '포인트 색은 #1d5b8f 처럼 # 과 여섯 자리로 적어 주세요.';
         $set['accent_color'] = $c;
+    }
+    if (array_key_exists('font', $in)) {
+        $f = in_str($in, 'font', 40);
+        if (!isset(RB_FONTS[$f])) return '고를 수 없는 글꼴입니다.';
+        $set['font'] = $f;
     }
     foreach (['quota_mb' => [100, 1048576], 'upload_max_mb' => [1, 2048], 'image_large' => [800, 4096], 'image_thumb' => [160, 1200],
         'image_quality' => [50, 95], 'trash_days' => [1, 365]] as $k => [$min, $max]) {
@@ -107,4 +113,71 @@ function rb_accent(): array
     $t = $rgb;
     for ($i = 0; $i < 30 && 1.05 / ($lum($t) + 0.05) < 4.5; $i++) $t = array_map(fn($v) => (int)round($v * 0.9), $t);
     return ['accent' => strtolower($c), 'ink' => $ink, 'text' => sprintf('#%02x%02x%02x', ...$t), 'custom' => $custom];
+}
+
+/**
+ * 고를 수 있는 글꼴. 모두 상업적으로도 무료로 쓸 수 있는 글꼴(SIL 오픈 폰트 라이선스)이고, 웹폰트는 Google Fonts 와 jsDelivr 에서 받는다.
+ * css 가 null 이면 내려받지 않는다. kind: sans(고딕) / serif(명조)
+ */
+const RB_FONT_FALLBACK_SANS = '"Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif';
+const RB_FONT_FALLBACK_SERIF = '"Nanum Myeongjo", AppleMyungjo, Batang, serif';
+const RB_FONTS = [
+    '' => ['name' => '기기 기본 글꼴', 'kind' => 'sans', 'css' => null,
+        'family' => '"Pretendard Variable", Pretendard, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif',
+        'note' => '내려받지 않아 가장 빠릅니다. 윈도는 맑은 고딕, 아이폰·맥은 애플 고딕으로 보입니다.'],
+    'site' => ['name' => '사이트 글꼴 따르기', 'kind' => 'sans', 'css' => null, 'family' => 'inherit',
+        'note' => '사이트 틀(머리글·메뉴)이 쓰는 글꼴을 그대로 씁니다. 사이트 틀을 연결했을 때만 쓰세요.'],
+    'pretendard' => ['name' => 'Pretendard', 'kind' => 'sans',
+        'css' => 'https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css',
+        'family' => '"Pretendard Variable", Pretendard, ' . RB_FONT_FALLBACK_SANS, 'note' => '화면용으로 많이 쓰는 깔끔한 고딕'],
+    'noto-sans-kr' => ['name' => 'Noto Sans KR (본고딕)', 'kind' => 'sans',
+        'css' => 'https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&display=swap',
+        'family' => '"Noto Sans KR", ' . RB_FONT_FALLBACK_SANS, 'note' => '구글과 어도비가 만든 표준 고딕'],
+    'nanum-gothic' => ['name' => '나눔고딕', 'kind' => 'sans',
+        'css' => 'https://fonts.googleapis.com/css2?family=Nanum+Gothic:wght@400;700&display=swap',
+        'family' => '"Nanum Gothic", ' . RB_FONT_FALLBACK_SANS, 'note' => '네이버가 만든 익숙한 고딕'],
+    'ibm-plex-sans-kr' => ['name' => 'IBM Plex Sans KR', 'kind' => 'sans',
+        'css' => 'https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap',
+        'family' => '"IBM Plex Sans KR", ' . RB_FONT_FALLBACK_SANS, 'note' => '단정하고 또렷한 고딕'],
+    'gowun-dodum' => ['name' => '고운돋움', 'kind' => 'sans',
+        'css' => 'https://fonts.googleapis.com/css2?family=Gowun+Dodum&display=swap',
+        'family' => '"Gowun Dodum", ' . RB_FONT_FALLBACK_SANS, 'note' => '부드럽고 따뜻한 돋움 (굵기 한 가지)'],
+    'noto-serif-kr' => ['name' => 'Noto Serif KR (본명조)', 'kind' => 'serif',
+        'css' => 'https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@400;500;600;700&display=swap',
+        'family' => '"Noto Serif KR", ' . RB_FONT_FALLBACK_SERIF, 'note' => '구글과 어도비가 만든 표준 명조'],
+    'nanum-myeongjo' => ['name' => '나눔명조', 'kind' => 'serif',
+        'css' => 'https://fonts.googleapis.com/css2?family=Nanum+Myeongjo:wght@400;700&display=swap',
+        'family' => '"Nanum Myeongjo", AppleMyungjo, Batang, serif', 'note' => '네이버가 만든 익숙한 명조'],
+    'gowun-batang' => ['name' => '고운바탕', 'kind' => 'serif',
+        'css' => 'https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&display=swap',
+        'family' => '"Gowun Batang", ' . RB_FONT_FALLBACK_SERIF, 'note' => '글이 긴 게시판에 어울리는 부드러운 바탕'],
+];
+
+/** 지금 고른 글꼴 (키를 붙여서) */
+function rb_font(): array
+{
+    $k = (string)setting('font');
+    if (!isset(RB_FONTS[$k])) $k = '';
+    return ['key' => $k] + RB_FONTS[$k];
+}
+
+/** 관리 화면에 줄 글꼴 목록 */
+function rb_font_list(): array
+{
+    $out = [];
+    foreach (RB_FONTS as $k => $f) $out[] = ['key' => (string)$k] + $f;
+    return $out;
+}
+
+/** 방문자 화면 <head> 에 넣을 글꼴 (기본 글꼴이면 빈 문자열) */
+function rb_font_head(): string
+{
+    $f = rb_font();
+    if ($f['key'] === '') return '';
+    if ($f['key'] === 'site') return '<style>.rb{font-family:inherit}</style>' . "\n";
+    $h = '';
+    $host = (string)parse_url((string)$f['css'], PHP_URL_HOST);
+    if ($host === 'fonts.googleapis.com') $h .= '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>' . "\n";
+    $h .= '<link rel="stylesheet" href="' . e((string)$f['css']) . '">' . "\n";
+    return $h . '<style>:root{--rb-font:' . $f['family'] . '}</style>' . "\n";
 }

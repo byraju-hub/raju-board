@@ -14,6 +14,7 @@ export type MePayload = {
 	version: string;
 	site_name: string;
 	accent: Accent;
+	font: FontUse;
 	me: Me | null;
 	csrf: string | null;
 	login: { reason: string; url: string; message: string } | null;
@@ -119,9 +120,15 @@ export type UserHit = { account_id: number; name: string; login_id: string; memb
 
 export type Accent = { accent: string; ink: string; text: string; custom: boolean };
 
+/** 지금 쓰는 글꼴 (css 가 null 이면 내려받지 않음, family 'inherit' 은 사이트 글꼴 따르기) */
+export type FontUse = { key: string; family: string; css: string | null };
+export type FontOption = FontUse & { name: string; kind: 'sans' | 'serif'; note: string };
+
 export type Settings = {
 	site_name: string;
 	accent_color: string;
+	font: string;
+	fonts: FontOption[];
 	quota_mb: number;
 	upload_max_mb: number;
 	image_large: number;

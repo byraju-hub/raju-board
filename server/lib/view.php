@@ -36,6 +36,8 @@ function rb_page(string $title, string $content, array $meta = []): never
     // 관리 화면에서 정한 포인트 색. 사이트 CSS 가 이 뒤에 --rb-accent 를 정하면 사이트 쪽이 이긴다.
     $ac = rb_accent();
     if ($ac['custom']) $head .= '<style>:root{--rb-accent:' . $ac['accent'] . ';--rb-accent-ink:' . $ac['ink'] . ';--rb-accent-text:' . $ac['text'] . '}</style>' . "\n";
+    // 관리 화면에서 정한 글꼴 (사이트 CSS 의 --rb-font 가 뒤에 오면 사이트 쪽이 이긴다)
+    $head .= rb_font_head();
     if (!empty($meta['description'])) $head .= '<meta name="description" content="' . e(mb_substr((string)$meta['description'], 0, 160)) . '">' . "\n";
     if (!empty($meta['noindex'])) $head .= '<meta name="robots" content="noindex">' . "\n";
     $og = ['og:type' => $meta['type'] ?? 'website', 'og:title' => $title, 'og:url' => $self];

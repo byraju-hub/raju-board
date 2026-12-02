@@ -463,6 +463,23 @@ ok(($j['data']['accent']['accent'] ?? '') === '#f2c94c' && $j['data']['accent'][
 $A->api('PUT', '/settings', ['accent_color' => '']);
 ok(!str_contains($anon->get('/board/notice')['body'], '--rb-accent:'), '비우면 기본 색 (사이트 CSS 가 정할 수 있음)');
 
+// 글꼴: 목록에 있는 것만, 고르면 웹폰트 CSS 와 --rb-font 가 머리에 들어간다
+[$s, $j] = $A->api('GET', '/settings');
+ok($s === 200 && in_array('noto-serif-kr', array_column($j['data']['fonts'] ?? [], 'key'), true) && ($j['data']['font'] ?? null) === '', '설정에 글꼴 목록 (기본은 기기 글꼴)', err([$s, $j]));
+[$s, $j] = $A->api('PUT', '/settings', ['font' => 'https://evil.example/x.css']);
+ok($s === 422, '목록에 없는 글꼴은 거절', err([$s, $j]));
+[$s, $j] = $A->api('PUT', '/settings', ['font' => 'noto-serif-kr']);
+$r = $anon->get('/board/notice');
+ok($s === 200 && str_contains($r['body'], 'fonts.googleapis.com/css2?family=Noto+Serif+KR') && str_contains($r['body'], '--rb-font:"Noto Serif KR"'), '고른 글꼴이 방문자 화면 머리에', substr($r['body'], 0, 900));
+[$s, $j] = $A->api('GET', '/me');
+ok(($j['data']['font']['key'] ?? '') === 'noto-serif-kr' && str_contains((string)$j['data']['font']['css'], 'Noto+Serif+KR'), '관리 화면도 같은 글꼴을 받음 (편집기 본문)', err([$s, $j]));
+$A->api('PUT', '/settings', ['font' => 'site']);
+$r = $anon->get('/board/notice');
+ok(str_contains($r['body'], '.rb{font-family:inherit}') && !str_contains($r['body'], 'fonts.googleapis.com'), '사이트 글꼴 따르기: 내려받지 않고 사이트 틀의 글꼴', substr($r['body'], 0, 900));
+$A->api('PUT', '/settings', ['font' => '']);
+$r = $anon->get('/board/notice');
+ok(!str_contains($r['body'], '--rb-font:') && !str_contains($r['body'], 'font-family:inherit'), '기본 글꼴은 아무것도 넣지 않음');
+
 // ---------- 8. 저장공간 관리 ----------
 section('8. 저장공간 관리');
 [$s, $j] = $W->api('GET', '/storage');

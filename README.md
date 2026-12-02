@@ -33,6 +33,7 @@ PHP + MariaDB 웹호스팅 사이트에 넣어 쓰는 **게시판·갤러리 모
 
 **사이트와 어울리기**
 - 사이트마다 포인트 색 하나(관리 화면 [설정] 또는 사이트 CSS). 나머지는 회색으로 두는 단순한 디자인, [Lucide](https://lucide.dev) 아이콘
+- 글꼴 고르기: 기기 기본 글꼴, 사이트 글꼴 따르기, 무료 웹폰트 8가지(Pretendard, Noto Sans KR, 나눔고딕, IBM Plex Sans KR, 고운돋움, Noto Serif KR, 나눔명조, 고운바탕. 모두 SIL 오픈 폰트 라이선스)
 - 메인 화면에 최근 글·사진을 넣는 PHP 함수(`embed.php`)
 - 카카오톡·SNS 미리보기(og 태그)
 
@@ -77,6 +78,8 @@ npm run build      # 관리 화면을 server/admin 으로 만듦
 ```css
 :root { --rb-accent: #1d5b8f; --rb-accent-text: #164a75; --rb-font: "Pretendard", sans-serif; }
 ```
+
+**글꼴**: 관리 화면 [설정 → 글꼴]에서 고르면 방문자 화면의 게시판 글자 전체와 글쓰기 편집기 본문이 그 글꼴로 바뀝니다. 웹폰트는 Google Fonts·jsDelivr 에서 받고, "기기 기본 글꼴"과 "사이트 글꼴 따르기"는 아무것도 내려받지 않습니다. 사이트 CSS 의 `--rb-font` 가 이깁니다.
 
 **메인 화면의 최근 글**:
 

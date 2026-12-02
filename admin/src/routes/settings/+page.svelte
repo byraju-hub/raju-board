@@ -1,17 +1,19 @@
 <script lang="ts">
-	// 설정 (관리자): 사이트 이름, 포인트 색, 저장 공간, 사진 크기, 휴지통, 첨부 형식
+	// 설정 (관리자): 사이트 이름, 포인트 색, 글꼴, 저장 공간, 사진 크기, 휴지통, 첨부 형식
 	import { onMount } from 'svelte';
-	import { Settings2, Palette, HardDrive, Image, Save, Pin, PenLine, RotateCcw } from '@lucide/svelte';
-	import { api, errMsg, applyAccent } from '#lib/api.svelte.ts';
+	import { Settings2, Palette, HardDrive, Image, Save, Pin, PenLine, RotateCcw, Type as TypeIcon } from '@lucide/svelte';
+	import { api, errMsg, applyAccent, applyFont, loadFontCss } from '#lib/api.svelte.ts';
 	import { toast } from '#lib/toast.svelte.ts';
 	import { size } from '#lib/fmt.ts';
-	import type { Accent, Settings } from '#lib/types.ts';
+	import type { Accent, FontOption, FontUse, Settings } from '#lib/types.ts';
 
 	const DEFAULT = '#2f4a8a';
+	const SAMPLE = '성탄 예배 안내와 12월 행사 사진';
 
 	let s = $state<Settings | null>(null);
 	let exts = $state('');
 	let color = $state('');
+	let font = $state('');
 	let error = $state('');
 	let saving = $state(false);
 
@@ -20,6 +22,8 @@
 			s = await api.get<Settings>('/settings');
 			exts = s.file_exts.join(', ');
 			color = s.accent_color;
+			font = s.font;
+			s.fonts.forEach(preview);
 		} catch (e) {
 			error = errMsg(e);
 		}
@@ -35,6 +39,14 @@
 		return 1.05 / (l + 0.05) >= 4.5 ? '#fff' : '#172033';
 	}
 
+	/** 고르기 전 보기: 구글 글꼴은 보기 글자만 담은 작은 파일로 받는다 */
+	function preview(f: FontOption) {
+		if (!f.css) return;
+		const url = new URL(f.css);
+		if (url.host === 'fonts.googleapis.com') url.searchParams.set('text', SAMPLE + f.name);
+		loadFontCss(url.toString());
+	}
+
 	async function save(e: SubmitEvent) {
 		e.preventDefault();
 		if (!s) return;
@@ -44,6 +56,7 @@
 			const r = await api.put<Settings>('/settings', {
 				site_name: s.site_name.trim(),
 				accent_color: color.toLowerCase(),
+				font,
 				quota_mb: Number(s.quota_mb),
 				upload_max_mb: Number(s.upload_max_mb),
 				image_large: Number(s.image_large),
@@ -55,9 +68,11 @@
 			s = r;
 			exts = r.file_exts.join(', ');
 			color = r.accent_color;
+			font = r.font;
 			// 바뀐 색을 관리 화면에도 바로 (대비를 맞춘 값은 서버가 계산)
-			const me = await api.get<{ accent: Accent; site_name: string }>('/me');
+			const me = await api.get<{ accent: Accent; font: FontUse; site_name: string }>('/me');
 			applyAccent(me.accent);
+			applyFont(me.font);
 			if (api.info) {
 				api.info.site_name = r.site_name;
 				api.info.file_exts = r.file_exts;
@@ -113,6 +128,24 @@
 				</div>
 			</div>
 			<span class="hint">{valid ? '밝은 색이면 글자로 쓸 때 저절로 조금 어둡게 바꿔 읽기 쉽게 합니다.' : '# 과 여섯 자리로 적어 주세요. 예: #1d5b8f'}</span>
+		</section>
+
+		<section class="panel">
+			<h2><TypeIcon />글꼴</h2>
+			<p class="muted small">방문자 화면의 게시판 글자 전체와 글쓰기 편집기 본문에 쓰는 글꼴입니다. 모두 교회·상업용으로도 무료인 글꼴(SIL 오픈 폰트 라이선스)이고, 웹폰트는 방문자가 처음 볼 때 한 번 내려받습니다.</p>
+			<div class="fonts" role="radiogroup" aria-label="글꼴">
+				{#each s.fonts as f (f.key)}
+					<label class="font" class:on={font === f.key}>
+						<input type="radio" name="font" value={f.key} bind:group={font} />
+						<span class="f-name">{f.name}{#if f.css}<small>{f.kind === 'serif' ? '명조' : '고딕'}</small>{/if}</span>
+						<span class="f-body">
+							<span class="f-sample" style:font-family={f.family}>{SAMPLE}</span>
+							<span class="hint">{f.note}</span>
+						</span>
+					</label>
+				{/each}
+			</div>
+			<span class="hint">사이트 CSS 에서 <code>--rb-font</code> 를 정하면 그쪽이 이깁니다.</span>
 		</section>
 
 		<section class="panel">
@@ -258,6 +291,54 @@
 		color: var(--p);
 		font-weight: 600;
 	}
+	.fonts {
+		margin: 4px 0 12px;
+		border-top: 1px solid var(--line);
+	}
+	.font {
+		display: grid;
+		grid-template-columns: 20px 200px 1fr;
+		align-items: start;
+		gap: 4px 12px;
+		padding: 12px 4px;
+		border-bottom: 1px solid var(--line);
+		cursor: pointer;
+	}
+	.font input {
+		margin: 4px 0 0;
+		accent-color: var(--accent);
+	}
+	.f-name {
+		display: inline-flex;
+		align-items: baseline;
+		gap: 8px;
+		font-size: 14px;
+		font-weight: 500;
+		color: var(--ink-2);
+	}
+	.f-name small {
+		font-size: 12px;
+		font-weight: 400;
+		color: var(--muted);
+	}
+	.font.on .f-name {
+		color: var(--accent-text);
+		font-weight: 600;
+	}
+	.f-body {
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+		min-width: 0;
+	}
+	.f-sample {
+		font-size: 18px;
+		line-height: 1.5;
+		color: var(--ink);
+	}
+	.font .hint {
+		margin: 0;
+	}
 	.foot {
 		display: flex;
 		align-items: center;
@@ -271,6 +352,12 @@
 		}
 		.preview {
 			flex-wrap: wrap;
+		}
+		.font {
+			grid-template-columns: 20px 1fr;
+		}
+		.f-body {
+			grid-column: 2;
 		}
 	}
 </style>

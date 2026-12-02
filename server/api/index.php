@@ -58,6 +58,7 @@ try {
         $u = $r['ok'] ? $r['user'] : null;
         json_out([
             'version' => RB_VERSION, 'site_name' => (string)setting('site_name'), 'accent' => rb_accent(),
+            'font' => array_intersect_key(rb_font(), ['key' => 1, 'family' => 1, 'css' => 1]),
             'me' => $u, 'csrf' => $u ? csrf_token() : null,
             'login' => $r['ok'] ? null : ['reason' => $r['reason'], 'url' => $r['url'], 'message' => $r['message']],
             'auth_home' => ra()->homeUrl(),
@@ -274,7 +275,7 @@ try {
             if ($err = settings_update(body())) json_fail('invalid', $err, 422);
             audit('설정 바꾸기', '', implode(',', array_keys(body())), $me['id']);
         }
-        if (in_array($method, ['GET', 'PUT'], true)) json_out(array_intersect_key(settings_all(), RB_DEFAULT_SETTINGS) + ['upload_limit' => upload_limit()]);
+        if (in_array($method, ['GET', 'PUT'], true)) json_out(array_intersect_key(settings_all(), RB_DEFAULT_SETTINGS) + ['upload_limit' => upload_limit(), 'fonts' => rb_font_list()]);
     }
 
     json_fail('not_found', '없는 주소입니다.', 404);

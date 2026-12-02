@@ -1,6 +1,6 @@
 // 서버 호출과 로그인 상태. 로그인·비밀번호 확인은 통합 로그인(raju-auth)이 맡는다.
 // 서버가 401 과 주소를 돌려주면 그 주소로 보내고, 돌아온 뒤 보던 화면(# 뒤 주소)을 다시 연다.
-import type { Accent, Me, MePayload } from './types.ts';
+import type { Accent, FontUse, Me, MePayload } from './types.ts';
 
 const RETURN_KEY = 'rb_admin_return';
 
@@ -103,6 +103,7 @@ class Api {
 			const p = await this.get<MePayload>('/me');
 			this.info = p;
 			applyAccent(p.accent);
+			applyFont(p.font);
 			this.csrf = p.csrf ?? '';
 			this.me = p.me;
 			if (!p.me && p.login) {
@@ -141,6 +142,25 @@ export function applyAccent(a: Accent | undefined) {
 	r.setProperty('--accent', a.accent);
 	r.setProperty('--accent-ink', a.ink);
 	r.setProperty('--accent-text', a.text);
+}
+
+/** 웹폰트 CSS 를 한 번만 불러온다 */
+export function loadFontCss(url: string | null) {
+	if (!url || document.querySelector(`link[data-font="${CSS.escape(url)}"]`)) return;
+	const l = document.createElement('link');
+	l.rel = 'stylesheet';
+	l.href = url;
+	l.dataset.font = url;
+	document.head.append(l);
+}
+
+/** 사이트 글꼴을 편집기 본문에 (관리 화면의 메뉴·버튼은 그대로) */
+export function applyFont(f: FontUse | undefined) {
+	if (!f) return;
+	loadFontCss(f.css);
+	const r = document.documentElement.style;
+	if (f.family === 'inherit' || f.key === '') r.removeProperty('--content-font');
+	else r.setProperty('--content-font', f.family);
 }
 
 /** 실패한 호출의 메시지 */
