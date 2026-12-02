@@ -32,7 +32,7 @@ function rb_page(string $title, string $content, array $meta = []): never
     $user = current_user();
     $board = $meta['board'] ?? null;
     $self = rb_abs_url((string)($_SERVER['REQUEST_URI'] ?? '/'));
-    $head = '<link rel="stylesheet" href="' . e(rb_url('assets/board.css')) . '?v=' . e(RB_VERSION) . '">' . "\n";
+    $head = '<link rel="stylesheet" href="' . e(rb_url('assets/board.css')) . '?v=' . e(RB_VERSION . '.' . (int)@filemtime(RB_ROOT . '/assets/board.css')) . '">' . "\n";
     // 관리 화면에서 정한 포인트 색. 사이트 CSS 가 이 뒤에 --rb-accent 를 정하면 사이트 쪽이 이긴다.
     $ac = rb_accent();
     if ($ac['custom']) $head .= '<style>:root{--rb-accent:' . $ac['accent'] . ';--rb-accent-ink:' . $ac['ink'] . ';--rb-accent-text:' . $ac['text'] . '}</style>' . "\n";
