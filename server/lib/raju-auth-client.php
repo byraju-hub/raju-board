@@ -42,7 +42,7 @@ declare(strict_types=1);
 final class RajuAuthClient
 {
     /** 연결 규칙 버전. 표·열·판단 규칙이 바뀌면 올린다. raju-auth 의 meta.contract_version 과 비교한다. */
-    public const CONTRACT = 5;
+    public const CONTRACT = 6;
     /** 입장권 유효 시간(초) */
     public const TICKET_SECONDS = 30;
 
@@ -78,6 +78,26 @@ final class RajuAuthClient
         return $this->authUrl . '/login?' . http_build_query(array_filter([
             'app' => $this->app, 'return' => $this->returnPath($return), 'level' => $level > 1 ? $level : null,
         ]));
+    }
+
+    /**
+     * 조용한 입장 주소 (연결 규칙 6). raju-auth 에 로그인한 브라우저면 입장권을 받아 돌아오고,
+     * 로그인이 끝났거나 사용 허가·보안 수준이 모자라면 아무 화면도 보이지 않고 $return 으로 그냥 돌아온다.
+     * signedInHint() 가 빈 값이 아닐 때만, 한 번씩만 쓴다 (돌아온 뒤 다시 보내지 않도록 프로그램이 표시를 남긴다).
+     */
+    public function silentUrl(string $return = ''): string
+    {
+        return $this->authUrl . '/login?' . http_build_query(['app' => $this->app, 'return' => $this->returnPath($return), 'silent' => 1]);
+    }
+
+    /**
+     * 이 브라우저가 raju-auth 에 로그인했다는 표시(au_who 쿠키, 사이트 전체). 로그인 값이 아니라 세션 번호의 서명이다.
+     * 비어 있으면 로그인하지 않은 방문자. 값이 바뀌면 다른 세션(다시 로그인했거나 계정을 바꿈)이다.
+     */
+    public static function signedInHint(): string
+    {
+        $v = $_COOKIE['au_who'] ?? '';
+        return is_string($v) && preg_match('/^[a-f0-9]{64}$/', $v) ? $v : '';
     }
 
     /** 모든 프로그램에서 로그아웃하는 주소. 이 프로그램의 세션을 지운 뒤 여기로 보낸다. */

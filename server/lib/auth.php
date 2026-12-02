@@ -84,6 +84,31 @@ function auth_check(int $level = 0, string $return = ''): array
     return $cache[$key] = ['ok' => true, 'user' => $u];
 }
 
+/**
+ * 조용한 입장. raju-auth 에 로그인한 브라우저(au_who 표시)가 게시판에 아직 들어오지 않았으면, 화면을 보여 주기 전에
+ * raju-auth 에 한 번 다녀와 입장권을 받는다. 로그인이 끝났으면 raju-auth 가 화면 없이 그냥 돌려보낸다.
+ * 시도한 표시(rb_try = au_who 의 해시)를 남겨 같은 로그인에서는 한 번만 시도한다 (다시 로그인하면 au_who 가 바뀐다).
+ * 로그인하지 않은 방문자·검색 로봇은 au_who 가 없어 아무 일도 없다. raju-auth 연결 규칙 6 이상에서만.
+ */
+function auto_enter(): void
+{
+    if (req_method() !== 'GET') return;
+    $who = RajuAuthClient::signedInHint();
+    if ($who === '') return;
+    $mark = hash('sha256', $who);
+    if (($_COOKIE['rb_try'] ?? '') === $mark) return;
+    if (session_resume() && isset($_SESSION['raju_auth'])) return; // 이미 들어와 있음
+    try {
+        if (RajuAuthClient::detect(db(), (string)rb_config()['auth_prefix'])['contract'] < 6) return;
+    } catch (\Throwable) {
+        return;
+    }
+    setcookie('rb_try', $mark, ['expires' => 0, 'path' => rb_base() . '/', 'secure' => rb_is_https(), 'httponly' => true, 'samesite' => 'Lax']);
+    header('Cache-Control: no-store');
+    header('Location: ' . ra()->silentUrl((string)($_SERVER['REQUEST_URI'] ?? rb_url(''))), true, 302);
+    exit;
+}
+
 /** 방문자 화면의 로그인한 사람 (없으면 null) */
 function current_user(): ?array
 {

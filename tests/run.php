@@ -213,6 +213,7 @@ ok($r['status'] === 401 && $j['error']['code'] === 'login' && str_starts_with($j
 $A->login('admin', 'admin-pass-1');
 $me = $A->enterBoard();
 ok(($me['me']['is_admin'] ?? false) === true && $A->csrf !== '', '최고관리자는 게시판 관리자로 들어옴', json_encode($me, JSON_UNESCAPED_UNICODE));
+ok(($me['site_url'] ?? '') === '/' && ($me['board_url'] ?? '') === '/board/', '관리 화면의 [사이트 보기]는 사이트 첫 화면(/), 게시판 주소는 따로', json_encode([$me['site_url'] ?? null, $me['board_url'] ?? null]));
 ok((int)one('SELECT COUNT(*) FROM rb_users') === 1, '들어온 사람 목록(rb_users)에 기록');
 $r = $A->req('POST', '/board/api/boards', json_encode(['slug' => 'x', 'name' => 'x']), ['Content-Type: application/json']);
 ok($r['status'] === 403 && str_contains($r['body'], 'csrf'), 'CSRF 없는 변경 요청은 거절', $r['body']);
@@ -258,6 +259,21 @@ ok($s === 200 && str_starts_with($j['data']['url'], '/auth/invite?t='), '비공�
 $invite = $j['data']['url'];
 
 // ---------- 3. 글쓰기 ----------
+// 조용한 입장: raju-auth 에 로그인한 브라우저는 [로그인]을 누르지 않아도 게시판에 들어온다
+$S = new Browser('silent');
+$r = $S->get('/board/');
+ok($r['status'] === 200 && str_contains($r['body'], '/board/login'), '로그인하지 않은 방문자는 그대로 보이고 [로그인]', (string)$r['status']);
+$S->submit('/auth/signup', '/auth/signup', ['login_id' => 'silent1', 'name' => '조용한', 'password' => 'silent-pass-1', 'password2' => 'silent-pass-1', 'email' => '']);
+$r = $S->get('/board/');
+ok($r['status'] === 302 && str_contains($r['location'], 'silent=1'), 'raju-auth 에 로그인한 브라우저는 화면 전에 조용한 입장으로', $r['status'] . ' ' . $r['location']);
+$r = $S->follow($r);
+ok($r['status'] === 200 && str_contains($r['body'], '조용한님'), '[로그인]을 누르지 않아도 들어옴', substr($r['body'], 0, 300));
+ok($S->get('/board/')['status'] === 200, '들어온 뒤로는 다시 보내지 않음');
+pdo()->exec("UPDATE au_sessions SET revoked_at = NOW() WHERE account_id = (SELECT id FROM au_accounts WHERE login_id = 'silent1')");
+$r1 = $S->get('/board/');
+$r2 = $S->get('/board/');
+ok($r1['status'] === 200 && $r2['status'] === 200 && str_contains($r2['body'], '/board/login'), 'raju-auth 로그인이 끝나면 되풀이해 보내지 않고 [로그인]', $r1['status'] . ' ' . $r2['status']);
+
 section('3. 글쓰기');
 [$s, $j] = $W->api('GET', '/boards');
 ok($s === 200 && count($j['data']) === 3, '작성자에게는 역할이 있는 게시판만 보임', err([$s, $j]));

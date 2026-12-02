@@ -25,7 +25,7 @@
 {:else if api.fatal}
 	<div class="boot">
 		<p class="notice bad"><TriangleAlert />{api.fatal}</p>
-		{#if api.info?.site_url}<a href={api.info.site_url}>게시판으로 돌아가기</a>{/if}
+		{#if api.info?.board_url}<a href={api.info.board_url}>게시판으로 돌아가기</a>{/if}
 	</div>
 {:else if api.me}
 	<header class="top">

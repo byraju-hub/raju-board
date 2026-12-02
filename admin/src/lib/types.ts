@@ -19,6 +19,7 @@ export type MePayload = {
 	login: { reason: string; url: string; message: string } | null;
 	auth_home: string;
 	site_url: string;
+	board_url: string;
 	kinds: Record<Kind, string>;
 	read_levels: Record<ReadLevel, string>;
 	comment_levels: Record<string, string>;

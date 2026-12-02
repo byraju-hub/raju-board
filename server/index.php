@@ -70,6 +70,7 @@ try {
         file_send($f, $thumb);
     }
 
+    auto_enter(); // raju-auth 에 로그인한 브라우저면 [로그인]을 누르지 않아도 들어오게
     $user = current_user();
 
     // 게시판 목록

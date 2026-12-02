@@ -60,7 +60,9 @@ try {
             'version' => RB_VERSION, 'site_name' => (string)setting('site_name'), 'accent' => rb_accent(),
             'me' => $u, 'csrf' => $u ? csrf_token() : null,
             'login' => $r['ok'] ? null : ['reason' => $r['reason'], 'url' => $r['url'], 'message' => $r['message']],
-            'auth_home' => ra()->homeUrl(), 'site_url' => rb_url(''),
+            'auth_home' => ra()->homeUrl(),
+            // 사이트 첫 화면 (게시판 폴더의 한 단계 위: /board → /, /church/board → /church/) 과 게시판 첫 화면
+            'site_url' => preg_replace('#/[^/]*$#', '', rb_base()) . '/', 'board_url' => rb_url(''),
             'kinds' => RB_BOARD_KINDS, 'read_levels' => RB_READ_LEVELS, 'comment_levels' => RB_COMMENT_LEVELS,
             'upload_limit' => upload_limit(), 'file_exts' => setting('file_exts'),
             // 관리자에게만: 저장 공간이 80% 넘으면 화면 위에 알린다
