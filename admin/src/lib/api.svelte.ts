@@ -155,13 +155,19 @@ export function loadFontCss(url: string | null) {
 	document.head.append(l);
 }
 
-/** 사이트 글꼴을 편집기 본문에 (관리 화면의 메뉴·버튼은 그대로) */
+/** 고른 글꼴을 관리 화면 전체와 편집기 본문에 (방문자 화면과 같은 글꼴) */
 export function applyFont(f: FontUse | undefined) {
 	if (!f) return;
 	loadFontCss(f.css);
 	const r = document.documentElement.style;
-	if (f.family === 'inherit' || f.key === '') r.removeProperty('--content-font');
-	else r.setProperty('--content-font', f.family);
+	// '사이트 글꼴 따르기'는 관리 화면에서는 기본 글꼴로 둔다 (사이트 틀이 없다)
+	if (f.family === 'inherit' || f.key === '') {
+		r.removeProperty('--font');
+		r.removeProperty('--content-font');
+	} else {
+		r.setProperty('--font', f.family);
+		r.setProperty('--content-font', f.family);
+	}
 }
 
 /** 실패한 호출의 메시지 */
