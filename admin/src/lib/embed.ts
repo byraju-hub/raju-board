@@ -15,7 +15,14 @@ export const onView = (fn: () => void) => {
 /** 시작: 높이를 바깥에 알리고, 보이는 영역을 받는다 */
 export function startEmbed() {
 	if (!embed) return;
-	const send = () => window.parent.postMessage({ rb: 'height', h: Math.ceil(document.body.getBoundingClientRect().height) }, location.origin);
+	let last = 0;
+	// 높이가 바뀌었을 때만 알린다. 모바일 브라우저는 안쪽 화면의 크기 변화 알림을 늦추거나 빠뜨리기도 해서, 여러 길로 잰다.
+	const send = () => {
+		const h = Math.ceil(Math.max(document.body.getBoundingClientRect().height, document.body.scrollHeight));
+		if (h === last) return;
+		last = h;
+		window.parent.postMessage({ rb: 'height', h }, location.origin);
+	};
 	window.addEventListener('message', (e) => {
 		if (e.source !== window.parent || e.origin !== location.origin) return;
 		const d = e.data;
@@ -23,9 +30,15 @@ export function startEmbed() {
 			view.top = Number(d.top) || 0;
 			view.bottom = Number(d.bottom) || 0;
 			subs.forEach((f) => f());
+			send(); // 바깥이 스크롤될 때마다 한 번 더 잰다
 		}
 	});
 	new ResizeObserver(send).observe(document.body);
+	new MutationObserver(send).observe(document.body, { childList: true, subtree: true, attributes: true, characterData: true });
+	window.addEventListener('load', send);
+	window.addEventListener('resize', send);
+	document.fonts?.ready.then(send);
+	setInterval(send, 500);
 	send();
 }
 
