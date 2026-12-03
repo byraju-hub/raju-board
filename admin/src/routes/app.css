@@ -50,6 +50,9 @@ html.embed,
 html.embed body {
 	background: transparent;
 }
+html.embed {
+	overflow: hidden; /* 스크롤은 바깥 화면 하나만 */
+}
 ::selection {
 	background: color-mix(in srgb, var(--accent) 20%, #fff);
 }

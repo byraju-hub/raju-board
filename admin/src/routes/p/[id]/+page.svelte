@@ -11,6 +11,7 @@
 	import Photos from '#lib/Photos.svelte';
 	import Attachments from '#lib/Attachments.svelte';
 	import { shrinkImage } from '#lib/resize.ts';
+	import { stickyIn } from '#lib/embed.ts';
 	import { ArrowLeft, Check, CircleAlert, LoaderCircle, Trash2, RotateCcw, CalendarClock, SquarePlay, Images, FileText, Paperclip, Send, Save, EyeOff, Eye, ExternalLink } from '@lucide/svelte';
 	import type { Board, FileItem, Post } from '#lib/types.ts';
 
@@ -441,7 +442,7 @@
 			</section>
 		</div>
 
-		<aside class="side">
+		<aside class="side" use:stickyIn={16}>
 			<section class="panel">
 				<div class="acts">
 					{#if isDraft}

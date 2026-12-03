@@ -5,7 +5,8 @@ import type { Accent, FontUse, Me, MePayload } from './types.ts';
 const RETURN_KEY = 'rb_admin_return';
 
 /** 사이트 틀 안(iframe)에서 열렸는가: 방문자 화면의 글쓰기·고치기. 관리 메뉴는 숨기고, 돌아가는 곳은 사이트의 게시판 목록이다. */
-export const embed = typeof window !== 'undefined' && window.parent !== window && new URLSearchParams(location.search).has('embed');
+import { embed } from './embed.ts';
+export { embed };
 if (embed) document.documentElement.classList.add('embed');
 
 /** 관리 API 주소. 운영: /board/admin/ 옆의 /board/api. 개발(npm run dev): /board/api 를 시험 사이트로 넘긴다. */

@@ -5,12 +5,20 @@
 	import { page } from '$app/state';
 	import { FileText, LayoutList, Settings, ExternalLink, LogOut, CircleUserRound, TriangleAlert, HardDrive, History } from '@lucide/svelte';
 	import { size } from '#lib/fmt.ts';
-	import { api, embed } from '#lib/api.svelte.ts';
+	import { api } from '#lib/api.svelte.ts';
+	import { embed, startEmbed, view, onView } from '#lib/embed.ts';
 	import { toast } from '#lib/toast.svelte.ts';
 	import { href } from '#lib/nav.ts';
 
 	let { children } = $props();
-	onMount(() => api.boot());
+	// 틀 안: 바깥이 알려 주는 보이는 영역에 맞춰 알림을 띄운다 (iframe 안에는 스크롤이 없다)
+	let toastTop = $state(0);
+	onMount(() => {
+		startEmbed();
+		const off = onView(() => (toastTop = view.bottom - 72));
+		api.boot();
+		return off;
+	});
 
 	const path = $derived(page.url.hash.replace(/^#/, '') || '/');
 	const on = (p: string) => (p === '/' ? path === '/' || path.startsWith('/b/') || path.startsWith('/p/') : path.startsWith(p));
@@ -67,7 +75,7 @@
 {/if}
 
 {#if toast.text}
-	<div class="toast" class:bad={toast.bad} role="status">{toast.text}</div>
+	<div class="toast" class:bad={toast.bad} class:in-frame={embed} style:top={embed ? toastTop + 'px' : undefined} role="status">{toast.text}</div>
 {/if}
 
 <style>
@@ -219,6 +227,10 @@
 		max-width: calc(100vw - 32px);
 		box-shadow: 0 8px 24px rgb(23 32 51 / 0.18);
 		animation: rise 0.2s var(--ease);
+	}
+	.toast.in-frame {
+		position: absolute;
+		bottom: auto;
 	}
 	.toast.bad {
 		background: var(--err-ink);

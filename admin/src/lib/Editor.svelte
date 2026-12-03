@@ -1,6 +1,7 @@
 <script lang="ts">
 	// 본문 편집기 (TipTap). 서버가 저장할 때 허용 목록으로 다시 정리하므로, 여기서는 그 목록 안의 기능만 둔다.
 	import { onMount, onDestroy } from 'svelte';
+	import { stickyIn } from './embed.ts';
 	import { Editor } from '@tiptap/core';
 	import StarterKit from '@tiptap/starter-kit';
 	import Image from '@tiptap/extension-image';
@@ -115,7 +116,7 @@
 {/snippet}
 
 <div class="editor">
-	<div class="bar" role="toolbar" aria-label="본문 꾸미기">
+	<div class="bar" role="toolbar" aria-label="본문 꾸미기" use:stickyIn={8}>
 		<select
 			aria-label="글자 모양"
 			value={is('heading', { level: 2 }) ? 'h2' : is('heading', { level: 3 }) ? 'h3' : 'p'}
