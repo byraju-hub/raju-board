@@ -175,8 +175,9 @@ function post_save(array $board, array $post, array $user, array $in): array|str
         $html = is_string($in['body']) ? $in['body'] : '';
         if (strlen($html) > 2_000_000) return '본문이 너무 깁니다.';
         $set['body'] = rb_sanitize_html($html);
-        if (rb_has_plain()) $set['plain'] = rb_plain_text($set['body']);
-        $set['excerpt'] = rb_excerpt_of($set['plain']);
+        $plain = rb_plain_text($set['body']);
+        if (rb_has_plain()) $set['plain'] = $plain; // 표 변경 002 를 아직 적용하지 않은 서버에서도 저장되게
+        $set['excerpt'] = rb_excerpt_of($plain);
     }
     if (array_key_exists('author_name', $in) && in_str($in, 'author_name', 50) !== '' && in_str($in, 'author_name', 50) !== $post['author_name']) {
         if (!can_pin($board, $user)) return '글쓴이 이름은 게시판 편집자만 바꿀 수 있습니다.'; // 예: "교육부" 이름으로 올리기
