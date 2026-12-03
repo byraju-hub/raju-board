@@ -13,6 +13,7 @@ $PORT = 8096;
 $BASE = "http://127.0.0.1:$PORT";
 $DBNAME = 'rbtest';
 $AUTH = getenv('RAJU_AUTH_DIR') ?: dirname($ROOT) . '/raju-auth';
+require_once $ROOT . '/server/lib/icons.php'; // 아이콘 그림 비교용
 putenv('RB_OFFLINE=1'); // 유튜브 제목을 받으러 나가지 않는다
 
 // ---------- 준비 ----------

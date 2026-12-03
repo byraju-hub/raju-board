@@ -12,6 +12,13 @@ const RB_POST_VISIBLE = "p.status = 'published' AND p.deleted_at IS NULL AND p.p
 /** 상단 고정이 살아 있는 조건 */
 const RB_POST_PINNED = '(p.pinned = 1 AND (p.pinned_until IS NULL OR p.pinned_until > NOW()))';
 
+/** 표 변경 002(본문 글자 칸 plain)가 적용됐는가. 새 파일을 올린 뒤 갱신 화면을 열기 전에도 글 저장·목록이 멈추지 않게 한다. */
+function rb_has_plain(): bool
+{
+    static $has = null;
+    return $has ??= (bool)val("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE table_schema = DATABASE() AND table_name = 'rb_posts' AND column_name = 'plain'");
+}
+
 function post_get(int $id): ?array
 {
     return $id > 0 ? post_decode(row('SELECT * FROM ' . t('posts') . ' WHERE id = ?', [$id])) : null;
@@ -48,7 +55,7 @@ function posts_public_list(array $board, int $page = 1, string $search = ''): ar
     $where = 'p.board_id = ? AND ' . RB_POST_VISIBLE;
     $args = [$board['id']];
     if ($search !== '') {
-        $where .= ' AND (p.title LIKE ? OR p.plain LIKE ?)'; // 본문 전체 글자(plain)까지 찾는다
+        $where .= ' AND (p.title LIKE ? OR p.' . (rb_has_plain() ? 'plain' : 'excerpt') . ' LIKE ?)'; // 본문 전체 글자(plain)까지 찾는다 (표 변경 전에는 요약)
         $like = '%' . addcslashes($search, '\\%_') . '%';
         array_push($args, $like, $like);
     }
@@ -168,7 +175,7 @@ function post_save(array $board, array $post, array $user, array $in): array|str
         $html = is_string($in['body']) ? $in['body'] : '';
         if (strlen($html) > 2_000_000) return '본문이 너무 깁니다.';
         $set['body'] = rb_sanitize_html($html);
-        $set['plain'] = rb_plain_text($set['body']);
+        if (rb_has_plain()) $set['plain'] = rb_plain_text($set['body']);
         $set['excerpt'] = rb_excerpt_of($set['plain']);
     }
     if (array_key_exists('author_name', $in) && in_str($in, 'author_name', 50) !== '' && in_str($in, 'author_name', 50) !== $post['author_name']) {
