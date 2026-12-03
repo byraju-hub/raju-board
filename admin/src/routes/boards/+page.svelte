@@ -1,12 +1,12 @@
 <script lang="ts">
 	// 게시판 목록 (관리자)
 	import { onMount } from 'svelte';
-	import { Plus, FileText, Images, SquarePlay, FolderOpen, ExternalLink, ChevronRight } from '@lucide/svelte';
+	import { Plus, ExternalLink, ChevronRight } from '@lucide/svelte';
 	import { api, errMsg } from '#lib/api.svelte.ts';
 	import { href } from '#lib/nav.ts';
 	import type { Board } from '#lib/types.ts';
+	import { boardIcon } from '#lib/icons.ts';
 
-	const KIND_ICON = { normal: FileText, gallery: Images, video: SquarePlay, files: FolderOpen };
 
 	let boards = $state<Board[] | null>(null);
 	let error = $state('');
@@ -50,7 +50,7 @@
 			</thead>
 			<tbody>
 				{#each boards as b (b.id)}
-					{@const Icon = KIND_ICON[b.kind]}
+					{@const Icon = boardIcon(b)}
 					<tr class:off={!b.enabled}>
 						<td>
 							<div class="name">

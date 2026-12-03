@@ -35,6 +35,7 @@ class Api {
 	}
 
 	private goLogin(url: string) {
+		window.dispatchEvent(new Event('rb-before-login')); // 쓰던 글을 브라우저에 보관할 기회
 		try {
 			sessionStorage.setItem(RETURN_KEY, location.hash);
 		} catch {

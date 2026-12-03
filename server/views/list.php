@@ -17,11 +17,11 @@ $url = fn(array $p) => rb_url($board['slug'] . '/' . $p['id']);
 <div class="rb rb-kind-<?= e($kind) ?>">
   <div class="rb-head">
     <h1 class="rb-title"><?= e($board['name']) ?></h1>
-    <?php if ($board['description'] !== ''): ?><p class="rb-desc"><?= e($board['description']) ?></p><?php endif; ?>
+    <?php if ($board['description'] !== ''): ?><p class="rb-desc"><?= icon(board_icon_name($board), 'rb-desc-ico') ?><span><?= e($board['description']) ?></span></p><?php endif; ?>
   </div>
 
   <div class="rb-tools">
-    <span class="rb-count"><?= $search !== '' ? '찾은 글 ' : '글 ' ?><?= number_format($list['total'] + $pinCount) ?>개</span>
+    <span class="rb-count"><?= $search !== '' ? '찾은 글 ' : '글 ' ?><?= number_format($list['count']) ?>개</span>
     <div class="rb-tools-end">
       <form class="rb-search" method="get" role="search">
         <?= icon('search') ?>

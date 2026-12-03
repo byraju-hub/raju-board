@@ -5,6 +5,7 @@
 	import { api, errMsg } from '#lib/api.svelte.ts';
 	import { toast } from '#lib/toast.svelte.ts';
 	import { href, go } from '#lib/nav.ts';
+	import { BOARD_ICONS, boardIcon } from '#lib/icons.ts';
 	import { ROLE_LABEL, ROLE_HINT } from '#lib/fmt.ts';
 	import type { Board, Kind, Member, ReadLevel, Role, UserHit } from '#lib/types.ts';
 	import { ArrowLeft, ExternalLink, List, Settings2, Plus, Save, Trash2, Users, UserMinus, UserPlus, Search, Link2, Copy, FileText, Images, SquarePlay, FolderOpen } from '@lucide/svelte';
@@ -30,8 +31,12 @@
 		sort_order: 100,
 		enabled: true,
 		show_author: true,
-		show_views: true
+		show_views: true,
+		icon: ''
 	});
+
+	const DefIcon = $derived(boardIcon({ kind: f.kind }));
+	const CurIcon = $derived(BOARD_ICONS.find((x) => x.key === f.icon)?.icon ?? DefIcon);
 
 	function fill(b: Board) {
 		board = b;
@@ -46,7 +51,8 @@
 			sort_order: b.sort_order,
 			enabled: !!b.enabled,
 			show_author: b.options?.show_author !== false,
-			show_views: b.options?.show_views !== false
+			show_views: b.options?.show_views !== false,
+			icon: b.options?.icon ?? ''
 		};
 	}
 
@@ -87,7 +93,7 @@
 			per_page: Number(f.per_page),
 			sort_order: Number(f.sort_order),
 			enabled: f.enabled,
-			options: { ...(board?.options ?? {}), show_author: f.show_author, show_views: f.show_views }
+			options: { ...(board?.options ?? {}), show_author: f.show_author, show_views: f.show_views, icon: f.icon }
 		};
 		try {
 			if (isNew) {
@@ -221,6 +227,18 @@
 			<span>설명</span>
 			<input type="text" bind:value={f.description} maxlength="300" placeholder="게시판 제목 아래 보이는 한 줄 (선택)" />
 		</label>
+
+		<div class="field">
+			<span class="field-label">아이콘</span>
+			<div class="iconpick" role="radiogroup" aria-label="게시판 아이콘">
+				<button type="button" class="ic" class:on={f.icon === ''} role="radio" aria-checked={f.icon === ''} title="종류에 따른 기본" onclick={() => (f.icon = '')}><DefIcon /><span>기본</span></button>
+				{#each BOARD_ICONS as it (it.key)}
+					{@const I = it.icon}
+					<button type="button" class="ic" class:on={f.icon === it.key} role="radio" aria-checked={f.icon === it.key} title={it.label} onclick={() => (f.icon = it.key)}><I /><span>{it.label}</span></button>
+				{/each}
+			</div>
+			<span class="hint">게시판 목록과, 사이트에서 게시판 제목 아래 설명 앞에 보입니다. 지금 고른 것: <CurIcon class="inl" /> {f.icon === '' ? '종류에 따른 기본' : BOARD_ICONS.find((x) => x.key === f.icon)?.label}</span>
+		</div>
 
 		<div class="grid2">
 			<label class="field">
@@ -366,6 +384,12 @@
 {/if}
 
 <style>
+	.iconpick { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; }
+	.ic { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 4px 8px; border: 1px solid var(--line-strong); border-radius: var(--r-s); background: transparent; color: var(--ink-2); font-size: 12px; line-height: 1.3; text-align: center; cursor: pointer; transition: border-color 0.15s var(--ease), background-color 0.15s var(--ease); }
+	.ic:hover { border-color: var(--accent); }
+	.ic.on { border-color: var(--accent); background: var(--accent-tint); color: var(--ink); box-shadow: inset 0 0 0 1px var(--accent); }
+	.ic > :global(svg.lucide) { width: 20px; height: 20px; }
+	.hint :global(svg.inl) { width: 15px; height: 15px; vertical-align: -3px; }
 	.kinds {
 		display: grid;
 		grid-template-columns: repeat(4, 1fr);

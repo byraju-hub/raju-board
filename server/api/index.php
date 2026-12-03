@@ -184,9 +184,20 @@ try {
         [$p, $b] = need_post((int)$m['id'], $me, true);
         if ($method === 'PUT') {
             if ($p['deleted_at'] !== null) json_fail('invalid', '휴지통의 글은 되살린 뒤 고칠 수 있습니다.', 422);
-            $saved = post_save($b, $p, $me, body());
+            $in = body();
+            // 같이 고치는 사람이 있을 때: 내가 불러온 뒤 다른 곳에서 저장됐으면 덮어쓰지 않고 알린다
+            if (is_string($in['base_updated_at'] ?? null) && $in['base_updated_at'] !== (string)$p['updated_at']) {
+                json_fail('conflict', '다른 곳(다른 창이나 다른 사람)에서 이 글이 먼저 바뀌었습니다. 내 내용을 지키려면 "내 내용으로 덮어쓰기"를, 최신 글을 보려면 "최신 글 불러오기"를 눌러 주세요.', 409);
+            }
+            $saved = post_save($b, $p, $me, $in);
             if (is_string($saved)) json_fail('invalid', $saved, 422);
-            json_out(post_payload($saved, $b, $me));
+            $out = post_payload($saved, $b, $me);
+            // 한글·워드에서 붙여 넣은 사진(file:, data: 주소)은 정리하면서 빠진다. 말없이 사라지지 않게 알린다.
+            if (is_string($in['body'] ?? null)) {
+                $lost = substr_count(strtolower($in['body']), '<img') - substr_count(strtolower($saved['body']), '<img');
+                if ($lost > 0) $out['warnings'] = ["본문의 사진 {$lost}장은 저장되지 않았습니다. 사진은 편집기의 [사진 넣기]로 올린 것만 쓸 수 있습니다."];
+            }
+            json_out($out);
         }
         if ($method === 'DELETE') { // 휴지통으로
             post_trash($p, $me);
@@ -266,6 +277,19 @@ try {
             audit('휴지통 비우기', '', "글 $n", $me['id']);
             json_out(['posts' => $n, 'bytes' => $before - storage_used(), 'summary' => storage_summary()]);
         }
+    }
+
+    // 관리 기록 (관리자): 게시판·권한·글 지우기 같은 관리 작업
+    if ($route === '/log' && $method === 'GET') {
+        api_admin();
+        $per = 50;
+        $page = max(1, in_int($_GET, 'page', 1));
+        $total = (int)val('SELECT COUNT(*) FROM ' . t('log'));
+        $pages = max(1, (int)ceil($total / $per));
+        $page = min($page, $pages);
+        $items = rows('SELECT l.id, l.account_id, u.name, l.action, l.target, l.detail, l.ip, l.created_at FROM ' . t('log') . ' l LEFT JOIN ' . t('users')
+            . " u ON u.account_id = l.account_id ORDER BY l.id DESC LIMIT $per OFFSET " . (($page - 1) * $per));
+        json_out(['items' => $items, 'total' => $total, 'page' => $page, 'pages' => $pages]);
     }
 
     // 설정 (관리자)

@@ -48,7 +48,7 @@ function posts_public_list(array $board, int $page = 1, string $search = ''): ar
     $where = 'p.board_id = ? AND ' . RB_POST_VISIBLE;
     $args = [$board['id']];
     if ($search !== '') {
-        $where .= ' AND (p.title LIKE ? OR p.excerpt LIKE ?)';
+        $where .= ' AND (p.title LIKE ? OR p.plain LIKE ?)'; // 본문 전체 글자(plain)까지 찾는다
         $like = '%' . addcslashes($search, '\\%_') . '%';
         array_push($args, $like, $like);
     }
@@ -63,7 +63,9 @@ function posts_public_list(array $board, int $page = 1, string $search = ''): ar
     $pages = max(1, (int)ceil($total / $per));
     $page = max(1, min($page, $pages));
     $items = rows($sel . t('posts') . " p WHERE $listWhere ORDER BY p.published_at DESC, p.id DESC LIMIT $per OFFSET " . (($page - 1) * $per), $args);
-    return ['pinned' => array_map(post_decode(...), $pinned), 'items' => array_map(post_decode(...), $items), 'total' => $total, 'page' => $page, 'pages' => $pages];
+    // 목록 위의 "글 N개": 어느 쪽이든 같은 수 (고정 글 포함)
+    $count = $search === '' ? $total + (int)val('SELECT COUNT(*) FROM ' . t('posts') . " p WHERE $where AND " . RB_POST_PINNED, $args) : $total;
+    return ['pinned' => array_map(post_decode(...), $pinned), 'items' => array_map(post_decode(...), $items), 'total' => $total, 'count' => $count, 'page' => $page, 'pages' => $pages];
 }
 
 /** 이전 글·다음 글 (같은 게시판, 보이는 글만) */
@@ -75,14 +77,25 @@ function post_neighbors(array $p): array
     return ['prev' => $prev, 'next' => $next];
 }
 
-/** 조회수 (한 세션에서 같은 글은 한 번만). 세션이 없는 방문자는 쿠키 없이 매번 센다. */
+/**
+ * 조회수. 검색 로봇·미리보기 가져가기는 세지 않는다. 로그인한 사람은 세션에서, 로그인하지 않은 방문자는 하루짜리 쿠키(rb_v)로
+ * 같은 글을 한 번만 센다 (쿠키를 못 쓰는 브라우저는 매번 센다).
+ */
 function post_count_view(array $p): void
 {
+    if (req_method() !== 'GET') return;
+    $ua = strtolower((string)($_SERVER['HTTP_USER_AGENT'] ?? ''));
+    if ($ua !== '' && preg_match('/bot|crawl|spider|slurp|preview|scrap|facebookexternalhit|headless|monitor/', $ua)) return;
     if (session_status() === PHP_SESSION_ACTIVE) {
         $seen = $_SESSION['rb_viewed'] ?? [];
         if (in_array($p['id'], $seen, true)) return;
         $seen[] = $p['id'];
         $_SESSION['rb_viewed'] = array_slice($seen, -200);
+    } else {
+        $seen = array_values(array_filter(array_map('intval', explode(',', substr((string)($_COOKIE['rb_v'] ?? ''), 0, 400)))));
+        if (in_array($p['id'], $seen, true)) return;
+        $seen[] = $p['id'];
+        if (!headers_sent()) setcookie('rb_v', implode(',', array_slice($seen, -50)), ['expires' => time() + 86400, 'path' => rb_base() . '/', 'secure' => rb_is_https(), 'httponly' => true, 'samesite' => 'Lax']);
     }
     q('UPDATE ' . t('posts') . ' SET views = views + 1 WHERE id = ?', [$p['id']]);
 }
@@ -155,9 +168,13 @@ function post_save(array $board, array $post, array $user, array $in): array|str
         $html = is_string($in['body']) ? $in['body'] : '';
         if (strlen($html) > 2_000_000) return '본문이 너무 깁니다.';
         $set['body'] = rb_sanitize_html($html);
-        $set['excerpt'] = rb_excerpt($set['body']);
+        $set['plain'] = rb_plain_text($set['body']);
+        $set['excerpt'] = rb_excerpt_of($set['plain']);
     }
-    if (array_key_exists('author_name', $in) && in_str($in, 'author_name', 50) !== '') $set['author_name'] = in_str($in, 'author_name', 50); // 예: "교육부" 이름으로 올리기
+    if (array_key_exists('author_name', $in) && in_str($in, 'author_name', 50) !== '' && in_str($in, 'author_name', 50) !== $post['author_name']) {
+        if (!can_pin($board, $user)) return '글쓴이 이름은 게시판 편집자만 바꿀 수 있습니다.'; // 예: "교육부" 이름으로 올리기
+        $set['author_name'] = in_str($in, 'author_name', 50);
+    }
     if ($board['kind'] === 'video' && array_key_exists('video_url', $in)) {
         $url = in_str($in, 'video_url', 300);
         if ($url === '') {
@@ -226,12 +243,16 @@ function post_restore(array $p): void
     q('UPDATE ' . t('posts') . ' SET deleted_at = NULL, deleted_by = NULL WHERE id = ?', [$p['id']]);
 }
 
-/** 완전히 지운다 (파일 포함) */
+/** 완전히 지운다 (파일 포함). 표의 기록은 한 번에(중간에 실패하면 모두 되돌림), 파일은 그 뒤에 지운다. */
 function post_destroy(array $p): void
 {
-    foreach (rows('SELECT * FROM ' . t('files') . ' WHERE post_id = ?', [$p['id']]) as $f) file_destroy($f);
-    q('DELETE FROM ' . t('comments') . ' WHERE post_id = ?', [$p['id']]);
-    q('DELETE FROM ' . t('posts') . ' WHERE id = ?', [$p['id']]);
+    $files = rows('SELECT * FROM ' . t('files') . ' WHERE post_id = ?', [$p['id']]);
+    rb_tx(function () use ($p) {
+        q('DELETE FROM ' . t('files') . ' WHERE post_id = ?', [$p['id']]);
+        q('DELETE FROM ' . t('comments') . ' WHERE post_id = ?', [$p['id']]);
+        q('DELETE FROM ' . t('posts') . ' WHERE id = ?', [$p['id']]);
+    });
+    foreach ($files as $f) file_unlink(file_decode($f));
 }
 
 /**
@@ -267,12 +288,23 @@ function post_payload(array $p, array $board, array $user): array
     ];
 }
 
-/** 본문 HTML 에서 목록·검색·미리보기용 글 (200자) */
-function rb_excerpt(string $html): string
+/** 본문 HTML 에서 태그를 뺀 전체 글자 (찾기용, 최대 20만 자) */
+function rb_plain_text(string $html): string
 {
     $t = html_entity_decode(strip_tags(preg_replace('#<(br|/p|/h[1-6]|/li|/blockquote|/tr)\b[^>]*>#i', ' ', $html) ?? ''), ENT_QUOTES | ENT_HTML5, 'UTF-8');
-    $t = trim(preg_replace('/\s+/u', ' ', $t) ?? '');
-    return mb_strlen($t) > 200 ? mb_substr($t, 0, 199) . '…' : $t;
+    return mb_substr(trim(preg_replace('/\s+/u', ' ', $t) ?? ''), 0, 200000);
+}
+
+/** 글자에서 목록·미리보기용 요약 (200자) */
+function rb_excerpt_of(string $plain): string
+{
+    return mb_strlen($plain) > 200 ? mb_substr($plain, 0, 199) . '…' : $plain;
+}
+
+/** 본문 HTML 에서 목록·미리보기용 요약 (200자) */
+function rb_excerpt(string $html): string
+{
+    return rb_excerpt_of(rb_plain_text($html));
 }
 
 /** '2026-12-24 19:30', '2026-12-24T19:30' 같은 값을 DB 형식으로. 잘못되면 null. */

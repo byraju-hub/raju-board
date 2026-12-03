@@ -43,6 +43,14 @@ function board_decode(?array $b): ?array
     return $b;
 }
 
+/** 게시판 아이콘 이름: 정해 둔 것, 없으면 종류에 따른 기본 */
+function board_icon_name(array $board): string
+{
+    $k = (string)($board['options']['icon'] ?? '');
+    if ($k !== '' && isset(RB_ICONS[$k])) return $k;
+    return ['gallery' => 'images', 'video' => 'square-play', 'files' => 'folder-open'][$board['kind'] ?? 'normal'] ?? 'file-text';
+}
+
 /** 이 사람의 게시판 역할. 관리자는 'admin'. 없으면 null. */
 function board_role(array $board, ?array $user): ?string
 {
@@ -73,7 +81,9 @@ function can_read(array $board, ?array $user): bool
 function can_write(array $board, ?array $user): bool
 {
     if (!$user || $user['is_demo']) return false;
-    return in_array(board_role($board, $user), ['admin', 'editor', 'writer'], true);
+    $role = board_role($board, $user);
+    if (!$board['enabled'] && $role !== 'admin') return false; // 사용 안 함 게시판에는 관리자만 쓴다
+    return in_array($role, ['admin', 'editor', 'writer'], true);
 }
 
 /** 이 글을 고치거나 지울 수 있는가 */
@@ -119,7 +129,14 @@ function board_save(array $in, ?array $old = null): array|string
     if (!isset(RB_COMMENT_LEVELS[$comment])) return '댓글 설정이 올바르지 않습니다.';
     $perPage = in_int($in, 'per_page', $old['per_page'] ?? ($kind === 'gallery' ? 12 : 15));
     if ($perPage < 4 || $perPage > 100) return '한 쪽의 글 수는 4 ~ 100 사이여야 합니다.';
-    $opts = is_array($in['options'] ?? null) ? array_intersect_key($in['options'], ['list_style' => 1, 'show_author' => 1, 'show_views' => 1]) : ($old['options'] ?? []);
+    $opts = $old['options'] ?? [];
+    if (is_array($in['options'] ?? null)) {
+        $opts = [];
+        foreach (['show_author', 'show_views'] as $k) if (array_key_exists($k, $in['options'])) $opts[$k] = !empty($in['options'][$k]);
+        if (in_array($in['options']['list_style'] ?? null, ['list', 'card'], true)) $opts['list_style'] = $in['options']['list_style'];
+        $ic = (string)($in['options']['icon'] ?? '');
+        if ($ic !== '' && isset(RB_ICONS[$ic])) $opts['icon'] = $ic; // 게시판 아이콘(admin/src/lib/board-icons.json 의 이름). 없으면 종류 기본 아이콘
+    }
     $data = [
         'slug' => $slug, 'name' => $name, 'kind' => $kind, 'description' => in_str($in, 'description', 300), 'read_level' => $read, 'comment_level' => $comment,
         'per_page' => $perPage, 'sort_order' => in_int($in, 'sort_order', $old['sort_order'] ?? 100), 'enabled' => array_key_exists('enabled', $in) ? (!empty($in['enabled']) ? 1 : 0) : (int)($old['enabled'] ?? 1),

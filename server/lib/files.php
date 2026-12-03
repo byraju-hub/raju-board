@@ -120,6 +120,7 @@ function storage_used(): int
 function file_upload(array $board, array $post, array $user, array $up, string $kind): array|string
 {
     if (!in_array($kind, ['image', 'file'], true)) return '파일 종류가 올바르지 않습니다.';
+    if ($post['deleted_at'] !== null) return '휴지통에 있는 글에는 파일을 올릴 수 없습니다. 글을 되살린 뒤 올려 주세요.';
     $err = (int)($up['error'] ?? UPLOAD_ERR_NO_FILE);
     if ($err === UPLOAD_ERR_INI_SIZE || $err === UPLOAD_ERR_FORM_SIZE) return '파일이 너무 큽니다. (최대 ' . round(upload_limit() / 1048576) . 'MB)';
     if ($err !== UPLOAD_ERR_OK || !is_uploaded_file((string)$up['tmp_name'])) return '파일을 받지 못했습니다. 다시 올려 주세요.';
@@ -172,9 +173,25 @@ function image_to_webp(string $src, string $large, string $thumb): array|string
 {
     if (!function_exists('imagewebp')) return '이 서버는 WebP 사진을 만들 수 없습니다 (GD 의 WebP 지원 필요).';
     $info = @getimagesize($src);
-    if (!$info || !in_array($info[2], RB_IMAGE_TYPES, true)) return '사진 파일(JPG, PNG, GIF, WebP)만 올릴 수 있습니다.';
+    if (!$info || !in_array($info[2], RB_IMAGE_TYPES, true)) {
+        $head = (string)@file_get_contents($src, false, null, 4, 8);
+        if (preg_match('/^ftyp(heic|heix|hevc|mif1|msf1|heif)/', $head)) {
+            return '아이폰 HEIC 사진은 서버에서 읽을 수 없습니다. 아이폰 설정 → 카메라 → 포맷에서 "높은 호환성"을 고르거나, 사진을 JPG 로 내보내 올려 주세요.';
+        }
+        return '사진 파일(JPG, PNG, GIF, WebP)만 올릴 수 있습니다.';
+    }
     [$w, $h] = $info;
     if ($w < 1 || $h < 1 || $w * $h > 50_000_000) return '사진이 너무 큽니다. 5천만 화소 이하로 줄여서 올려 주세요.';
+    // GD 는 사진을 화소당 4바이트로 풀고 줄인 복사본도 만든다. 서버 메모리가 모자라면 500 오류가 나므로 미리 확인한다.
+    $need = (int)($w * $h * 4 * 2.2) + (24 << 20);
+    $limit = rb_memory_limit();
+    if ($limit > 0 && $need > $limit - memory_get_usage()) {
+        @ini_set('memory_limit', (string)min($need + memory_get_usage(), 768 << 20));
+        $limit = rb_memory_limit();
+        if ($limit > 0 && $need > $limit - memory_get_usage()) {
+            return "사진이 너무 커서 이 서버에서 줄일 수 없습니다 ({$w}×{$h}). 긴 변을 3000px 정도로 줄여서 올려 주세요.";
+        }
+    }
     $im = match ($info[2]) {
         IMAGETYPE_JPEG => @imagecreatefromjpeg($src),
         IMAGETYPE_PNG => @imagecreatefrompng($src),
@@ -183,8 +200,11 @@ function image_to_webp(string $src, string $large, string $thumb): array|string
     };
     if (!$im) return '사진을 읽지 못했습니다. 다른 사진으로 올려 주세요.';
     if ($info[2] === IMAGETYPE_JPEG && function_exists('exif_read_data')) {
+        // 방향 1~8: 2·4 는 좌우·상하 뒤집기, 5·7 은 회전과 뒤집기를 함께
         $o = (int)(@exif_read_data($src)['Orientation'] ?? 1);
-        $rot = match ($o) { 3 => 180, 6 => -90, 8 => 90, default => 0 };
+        $flip = match ($o) { 2, 5, 7 => IMG_FLIP_HORIZONTAL, 4 => IMG_FLIP_VERTICAL, default => 0 };
+        $rot = match ($o) { 3, 4 => 180, 5, 8 => 90, 6, 7 => -90, default => 0 };
+        if ($flip) imageflip($im, $flip);
         if ($rot) {
             $r = imagerotate($im, $rot, 0);
             if ($r) {
@@ -214,6 +234,15 @@ function image_to_webp(string $src, string $large, string $thumb): array|string
     return $out;
 }
 
+/** PHP memory_limit 를 바이트로 (제한 없음은 0) */
+function rb_memory_limit(): int
+{
+    $v = trim((string)ini_get('memory_limit'));
+    if ($v === '' || $v === '-1') return 0;
+    $n = (int)$v;
+    return match (strtolower(substr($v, -1))) { 'g' => $n << 30, 'm' => $n << 20, 'k' => $n << 10, default => $n };
+}
+
 /** 긴 변이 $max 를 넘으면 줄인 새 그림, 아니면 그대로 */
 function image_fit(GdImage $im, int $max): GdImage
 {
@@ -231,12 +260,18 @@ function image_fit(GdImage $im, int $max): GdImage
     return $r;
 }
 
+/** 디스크의 파일만 지운다 (기록은 그대로) */
+function file_unlink(array $f): void
+{
+    @unlink(file_abs($f));
+    if ($f['thumb_path']) @unlink(file_abs($f, true));
+}
+
 /** 파일과 기록을 지운다 */
 function file_destroy(array $f): void
 {
     $f = file_decode($f);
-    @unlink(file_abs($f));
-    if ($f['thumb_path']) @unlink(file_abs($f, true));
+    file_unlink($f);
     q('DELETE FROM ' . t('files') . ' WHERE id = ?', [$f['id']]);
     if ($f['post_id'] && $f['kind'] === 'image') {
         $p = post_get($f['post_id']);
@@ -268,7 +303,7 @@ function files_reorder(array $post, array $ids): void
     foreach ($ids as $id) q('UPDATE ' . t('files') . ' SET sort_order = ? WHERE id = ? AND post_id = ?', [$i++, (int)$id, $post['id']]);
 }
 
-/** 파일을 내려준다 (file/{번호}). 권한 확인은 부른 쪽에서 한다. */
+/** 파일을 내려준다 (file/{번호}). 권한 확인은 부른 쪽에서 한다. 같은 파일은 304 로, 큰 파일은 이어받기(Range)로 보낸다. */
 function file_send(array $f, bool $thumb = false): never
 {
     $path = file_abs($f, $thumb);
@@ -277,18 +312,54 @@ function file_send(array $f, bool $thumb = false): never
         exit('파일이 없습니다.');
     }
     $isImage = $f['kind'] === 'image';
-    if (!$isImage && !$thumb) q('UPDATE ' . t('files') . ' SET downloads = downloads + 1 WHERE id = ?', [$f['id']]);
-    header('Content-Type: ' . ($isImage ? 'image/webp' : ($f['mime'] ?: 'application/octet-stream')));
-    header('Content-Length: ' . filesize($path));
+    $size = (int)filesize($path);
+    $etag = '"' . substr(md5($f['id'] . '|' . filemtime($path) . '|' . $size . '|' . (int)$thumb), 0, 20) . '"';
+    header('ETag: ' . $etag);
+    header('Cache-Control: private, max-age=3600');
     header('X-Content-Type-Options: nosniff');
     header("Content-Security-Policy: default-src 'none'; sandbox");
-    header('Cache-Control: private, max-age=3600');
+    if (trim((string)($_SERVER['HTTP_IF_NONE_MATCH'] ?? '')) === $etag) {
+        http_response_code(304);
+        exit;
+    }
+    $start = 0;
+    $end = $size - 1;
+    $partial = false;
+    if (!$isImage && preg_match('/^bytes=(\d*)-(\d*)$/', (string)($_SERVER['HTTP_RANGE'] ?? ''), $m) && ($m[1] !== '' || $m[2] !== '')) {
+        if ($m[1] === '') { // 마지막 N 바이트
+            $start = max(0, $size - (int)$m[2]);
+        } else {
+            $start = (int)$m[1];
+            if ($m[2] !== '') $end = min($end, (int)$m[2]);
+        }
+        if ($start > $end || $start >= $size) {
+            http_response_code(416);
+            header('Content-Range: bytes */' . $size);
+            exit;
+        }
+        $partial = true;
+    }
+    if (!$isImage && !$thumb && $start === 0) q('UPDATE ' . t('files') . ' SET downloads = downloads + 1 WHERE id = ?', [$f['id']]); // 이어받기는 처음 요청만 센다
+    header('Content-Type: ' . ($isImage ? 'image/webp' : ($f['mime'] ?: 'application/octet-stream')));
+    header('Accept-Ranges: ' . ($isImage ? 'none' : 'bytes'));
+    if ($partial) {
+        http_response_code(206);
+        header("Content-Range: bytes $start-$end/$size");
+    }
+    header('Content-Length: ' . ($end - $start + 1));
     if (!$isImage) {
         $name = (string)$f['orig_name'];
         $ascii = preg_replace('/[^A-Za-z0-9._-]/', '_', $name) ?: 'download';
         header('Content-Disposition: attachment; filename="' . $ascii . '"; filename*=UTF-8\'\'' . rawurlencode($name));
     }
-    readfile($path);
+    $fh = fopen($path, 'rb');
+    if ($fh === false) exit;
+    if ($start > 0) fseek($fh, $start);
+    for ($left = $end - $start + 1; $left > 0 && !feof($fh); $left -= 65536) {
+        echo fread($fh, (int)min(65536, $left));
+        flush();
+    }
+    fclose($fh);
     exit;
 }
 

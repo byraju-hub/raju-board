@@ -21,6 +21,14 @@ if (!rb_installed()) {
 }
 rb_force_https();
 rb_security_headers();
+// 휴지통 기한 지난 글 정리: 하루 한 번, 화면을 다 보낸 뒤에 (관리자가 들어오지 않아도 돌도록)
+register_shutdown_function(function () {
+    try {
+        if (function_exists('fastcgi_finish_request')) fastcgi_finish_request();
+        trash_purge();
+    } catch (Throwable) {
+    }
+});
 
 $path = rawurldecode((string)parse_url((string)($_SERVER['REQUEST_URI'] ?? ''), PHP_URL_PATH));
 $base = rb_base();
@@ -53,6 +61,7 @@ try {
         if (!$f || !$p || !$b || $f['deleted_at'] !== null) rb_message('파일이 없습니다', '지워졌거나 잘못된 주소입니다.', 404);
         $user = current_user();
         $ok = can_read($b, $user) && (post_visible($p) || can_edit_post($b, $p, $user) || in_array(board_role($b, $user), ['admin', 'editor'], true));
+        if (session_status() === PHP_SESSION_ACTIVE) session_write_close(); // 파일을 보내는 동안 같은 사람의 다른 요청을 막지 않는다
         if (!$ok) {
             if (!$user) {
                 header('Location: ' . rb_url('login', ['r' => $_SERVER['REQUEST_URI'] ?? '']), true, 303);
@@ -120,5 +129,9 @@ try {
     rb_message('없는 주소입니다', '주소를 확인해 주세요.', 404);
 } catch (Throwable $e) {
     error_log('[raju-board] ' . $e->getMessage() . ' @ ' . $e->getFile() . ':' . $e->getLine());
-    rb_message('잠시 문제가 생겼습니다', '잠시 뒤 다시 열어 주세요.', 500);
+    try {
+        rb_message('잠시 문제가 생겼습니다', '잠시 뒤 다시 열어 주세요.', 500);
+    } catch (Throwable) {
+        rb_fatal_page('잠시 문제가 생겼습니다', '잠시 뒤 다시 열어 주세요.'); // 안내 화면을 그리다 또 실패(데이터베이스가 막힌 경우)
+    }
 }

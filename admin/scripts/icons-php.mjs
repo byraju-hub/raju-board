@@ -2,11 +2,14 @@
 //   node scripts/icons-php.mjs
 import { readFileSync, writeFileSync } from 'node:fs';
 
-const NAMES = [
+import { readFileSync as read } from 'node:fs';
+const BOARD_ICONS = JSON.parse(read(new URL('../src/lib/board-icons.json', import.meta.url), 'utf8')).map((r) => r[0]);
+const BASE = [
 	'search', 'pin', 'paperclip', 'download', 'chevron-left', 'chevron-right', 'chevron-up', 'chevron-down', 'arrow-left',
 	'list', 'pen-line', 'pencil', 'log-in', 'log-out', 'play', 'lock', 'file-text', 'images', 'square-play', 'folder-open',
 	'triangle-alert', 'eye', 'circle-user-round', 'settings'
 ];
+const NAMES = [...new Set([...BASE, ...BOARD_ICONS])];
 const dir = new URL('../node_modules/lucide-static/icons/', import.meta.url);
 const pkg = JSON.parse(readFileSync(new URL('../node_modules/lucide-static/package.json', import.meta.url), 'utf8'));
 const license = readFileSync(new URL('../node_modules/lucide-static/LICENSE', import.meta.url), 'utf8').trim();

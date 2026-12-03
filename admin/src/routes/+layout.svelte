@@ -3,7 +3,7 @@
 	import './app.css';
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
-	import { FileText, LayoutList, Settings, ExternalLink, LogOut, CircleUserRound, TriangleAlert, HardDrive } from '@lucide/svelte';
+	import { FileText, LayoutList, Settings, ExternalLink, LogOut, CircleUserRound, TriangleAlert, HardDrive, History } from '@lucide/svelte';
 	import { size } from '#lib/fmt.ts';
 	import { api } from '#lib/api.svelte.ts';
 	import { toast } from '#lib/toast.svelte.ts';
@@ -40,6 +40,7 @@
 					<a href={href('/boards')} aria-current={on('/boards') ? 'page' : undefined}><LayoutList />게시판</a>
 					<a href={href('/storage')} aria-current={on('/storage') ? 'page' : undefined}><HardDrive />저장공간</a>
 					<a href={href('/settings')} aria-current={on('/settings') ? 'page' : undefined}><Settings />설정</a>
+					<a href={href('/log')} aria-current={on('/log') ? 'page' : undefined}><History />기록</a>
 				{/if}
 			</nav>
 			<div class="me">

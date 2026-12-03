@@ -110,7 +110,7 @@ function storage_unused_images(?array $onlyIds = null): array
     foreach (rows($sql . ' ORDER BY f.size DESC', $args) as $r) {
         $pid = (int)$r['post_id'];
         $bodies[$pid] ??= (string)val('SELECT body FROM ' . t('posts') . ' WHERE id = ?', [$pid]);
-        if (storage_body_uses($bodies[$pid], file_decode($r))) continue;
+        if (storage_body_uses($bodies[$pid], file_decode($r)) || storage_used_by_other_post($pid, file_decode($r))) continue;
         $out[] = storage_file_row($r);
         if (count($out) >= RB_SCAN_LIMIT) break;
     }
@@ -126,6 +126,19 @@ function storage_body_uses(string $body, array $f): bool
         if (str_contains($body, (string)$p)) return true;
     }
     return false;
+}
+
+/** 다른 글(휴지통의 글 포함)의 본문이 이 사진을 가져다 쓰는지: 글을 복사해 붙인 경우 */
+function storage_used_by_other_post(int $ownPostId, array $f): bool
+{
+    $like = fn(string $s) => '%' . addcslashes($s, '\\%_') . '%';
+    $sql = 'SELECT 1 FROM ' . t('posts') . ' WHERE id <> ? AND (body REGEXP ? OR body LIKE ?';
+    $args = [$ownPostId, '/file/' . $f['id'] . '([^0-9]|$)', $like((string)$f['path'])];
+    if ($f['thumb_path']) {
+        $sql .= ' OR body LIKE ?';
+        $args[] = $like((string)$f['thumb_path']);
+    }
+    return (bool)val($sql . ') LIMIT 1', $args);
 }
 
 /** 기록은 있는데 실제 파일이 없는 것 */

@@ -44,7 +44,7 @@ export type Board = {
 	per_page: number;
 	sort_order: number;
 	enabled: boolean | number;
-	options: { list_style?: string; show_author?: boolean; show_views?: boolean };
+	options: { list_style?: string; show_author?: boolean; show_views?: boolean; icon?: string };
 	url: string;
 	my_role?: 'admin' | Role | null;
 	can_write?: boolean;
@@ -90,6 +90,7 @@ export type FileItem = {
 };
 
 export type Post = {
+	warnings?: string[];
 	id: number;
 	board_id: number;
 	account_id: number;
@@ -175,3 +176,6 @@ export type StorageScan = {
 	recorded: number;
 	limit: number;
 };
+
+export type LogItem = { id: number; account_id: number | null; name: string | null; action: string; target: string; detail: string; ip: string; created_at: string };
+export type LogPage = { items: LogItem[]; total: number; page: number; pages: number };

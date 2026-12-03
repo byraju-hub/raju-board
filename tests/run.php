@@ -104,7 +104,7 @@ final class Browser
         $hs = curl_getinfo($ch, CURLINFO_HEADER_SIZE);
         $head = substr($res, 0, $hs);
         preg_match('/^Location:\s*(.+)$/mi', $head, $m);
-        return ['status' => (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE), 'location' => trim($m[1] ?? ''), 'body' => substr($res, $hs), 'type' => (string)curl_getinfo($ch, CURLINFO_CONTENT_TYPE)];
+        return ['status' => (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE), 'location' => trim($m[1] ?? ''), 'head' => $head, 'body' => substr($res, $hs), 'type' => (string)curl_getinfo($ch, CURLINFO_CONTENT_TYPE)];
     }
     public function get(string $url): array
     {
@@ -176,8 +176,13 @@ $inst = new Browser('installer');
 $r = $inst->get('/board/');
 ok($r['status'] === 302 && str_contains($r['location'], 'install'), '설치 전에는 설치 화면으로 보냄', $r['location']);
 $r = $inst->get('/board/install/');
-ok(str_contains($r['body'], 'raju-board 설치') && str_contains($r['body'], 'GD 와 WebP'), '설치 화면과 환경 점검', $r['body']);
-$r = $inst->submit('/board/install/', '/board/install/', ['host' => "{$db['host']}:{$db['port']}", 'name' => $DBNAME, 'user' => $db['user'], 'pass' => $db['pass'],
+ok(str_contains($r['body'], 'raju-board 설치') && str_contains($r['body'], 'GD 와 WebP') && str_contains($r['body'], '설치 열쇠'), '설치 화면과 환경 점검, 설치 열쇠 칸', $r['body']);
+$KEY = trim((string)@file_get_contents("$WWW/board/data/install-key.txt"));
+ok(strlen($KEY) >= 12 && !str_contains($r['body'], $KEY), '설치 열쇠는 data/install-key.txt 에만 있고 화면에는 나오지 않음');
+$r = $inst->submit('/board/install/', '/board/install/', ['key' => 'wrong-key', 'host' => "{$db['host']}:{$db['port']}", 'name' => $DBNAME, 'user' => $db['user'], 'pass' => $db['pass'],
+    'auth_prefix' => 'au_', 'auth_url' => '/auth', 'attach_dir' => "$WWW/attach", 'attach_url' => '/attach', 'site_name' => '시험교회', 'samples' => '1']);
+ok(str_contains($r['body'], '설치 열쇠가 맞지 않습니다') && !is_file("$WWW/board/data/config.php"), '열쇠가 틀리면 설치하지 않음', $r['body']);
+$r = $inst->submit('/board/install/', '/board/install/', ['key' => $KEY, 'host' => "{$db['host']}:{$db['port']}", 'name' => $DBNAME, 'user' => $db['user'], 'pass' => $db['pass'],
     'auth_prefix' => 'au_', 'auth_url' => '/auth', 'attach_dir' => "$WWW/attach", 'attach_url' => '/attach', 'site_name' => '시험교회', 'samples' => '1']);
 ok(str_contains($r['body'], 'raju-auth 를 찾지 못했습니다'), 'raju-auth 가 없으면 설치하지 않음', $r['body']);
 
@@ -189,19 +194,19 @@ $ai->submit('/auth/install/', '/auth/install/', ['act' => 'db', 'host' => "{$db[
 $r = $ai->submit('/auth/install/', '/auth/install/', ['act' => 'install', 'site' => '시험교회', 'aname' => '관리자', 'login' => 'admin', 'pw' => 'admin-pass-1', 'pw2' => 'admin-pass-1']);
 ok(str_contains($r['body'], '설치가 끝났습니다'), 'raju-auth 설치', $r['body']);
 
-$r = $inst->submit('/board/install/', '/board/install/', ['host' => "{$db['host']}:{$db['port']}", 'name' => $DBNAME, 'user' => $db['user'], 'pass' => $db['pass'],
+$r = $inst->submit('/board/install/', '/board/install/', ['key' => $KEY, 'host' => "{$db['host']}:{$db['port']}", 'name' => $DBNAME, 'user' => $db['user'], 'pass' => $db['pass'],
     'auth_prefix' => 'au_', 'auth_url' => '/auth', 'attach_dir' => "$WWW/board/files", 'attach_url' => '/attach', 'site_name' => '시험교회', 'samples' => '1']);
 ok(str_contains($r['body'], 'board 폴더 밖'), '파일 저장 폴더가 board 안이면 거절', $r['body']);
-$r = $inst->submit('/board/install/', '/board/install/', ['host' => "{$db['host']}:{$db['port']}", 'name' => $DBNAME, 'user' => $db['user'], 'pass' => $db['pass'],
+$r = $inst->submit('/board/install/', '/board/install/', ['key' => $KEY, 'host' => "{$db['host']}:{$db['port']}", 'name' => $DBNAME, 'user' => $db['user'], 'pass' => $db['pass'],
     'auth_prefix' => 'au_', 'auth_url' => '/auth', 'attach_dir' => "$WWW/attach", 'attach_url' => '/attach', 'site_name' => '시험교회', 'samples' => '1']);
 ok(str_contains($r['body'], '설치를 마쳤습니다'), 'raju-board 설치', $r['body']);
-ok(is_file("$WWW/board/data/config.php"), 'data/config.php 생김');
+ok(is_file("$WWW/board/data/config.php") && !is_file("$WWW/board/data/install-key.txt"), 'data/config.php 생기고 설치 열쇠 파일은 지워짐');
 $app = pdo()->query("SELECT * FROM au_apps WHERE code = 'board'")->fetch();
 ok($app && $app['signup_mode'] === 'open' && (int)$app['required_level'] === 1 && $app['callback_path'] === '/board/api/auth/callback', 'raju-auth 에 게시판으로 등록 (가입 즉시 사용, 수준 1)', json_encode($app));
 ok((int)one('SELECT COUNT(*) FROM rb_boards') === 4, '기본 게시판 네 개');
 ok(is_file("$WWW/attach/.htaccess") && is_file("$WWW/attach/prv/.htaccess") && str_contains((string)file_get_contents("$WWW/attach/prv/.htaccess"), 'Require all denied'), 'attach/ 와 보호 파일');
 $r = $inst->get('/board/install/');
-ok(str_contains($r['body'], '설치되어 있습니다') && str_contains($r['body'], '최신'), '다시 열면 "설치되어 있습니다", 구조 최신', $r['body']);
+ok(str_contains($r['body'], '관리자 확인이 필요합니다') && !str_contains($r['body'], '설치되어 있습니다'), '설치 뒤 갱신 화면은 로그인한 관리자에게만 (손님에게는 로그인 안내)', $r['body']);
 ok($inst->get('/board/data/config.php')['status'] === 403 && $inst->get('/board/lib/db.php')['status'] === 403, '서버용 폴더는 열리지 않음 (시험 라우터 기준)');
 
 // ---------- 2. 로그인과 관리자 ----------
@@ -212,6 +217,8 @@ $j = json_decode($r['body'], true);
 ok($r['status'] === 401 && $j['error']['code'] === 'login' && str_starts_with($j['error']['url'], '/auth/login?app=board'), '세션이 없으면 401 과 raju-auth 로그인 주소', $r['body']);
 $A->login('admin', 'admin-pass-1');
 $me = $A->enterBoard();
+$r = $A->get('/board/install/');
+ok(str_contains($r['body'], '설치되어 있습니다') && str_contains($r['body'], '최신') && str_contains($r['body'], 'raju-board'), '관리자가 열면 "설치되어 있습니다", 구조 최신', $r['body']);
 ok(($me['me']['is_admin'] ?? false) === true && $A->csrf !== '', '최고관리자는 게시판 관리자로 들어옴', json_encode($me, JSON_UNESCAPED_UNICODE));
 ok(($me['site_url'] ?? '') === '/' && ($me['board_url'] ?? '') === '/board/', '관리 화면의 [사이트 보기]는 사이트 첫 화면(/), 게시판 주소는 따로', json_encode([$me['site_url'] ?? null, $me['board_url'] ?? null]));
 ok((int)one('SELECT COUNT(*) FROM rb_users') === 1, '들어온 사람 목록(rb_users)에 기록');
@@ -239,6 +246,7 @@ $V = new Browser('visitor');
 $V->submit('/auth/signup', '/auth/signup', ['login_id' => 'visitor1', 'name' => '이방문', 'password' => 'visitor-pass-1', 'password2' => 'visitor-pass-1', 'email' => '']);
 pdo()->exec("UPDATE au_accounts SET member_status = 'verified', member_verified_at = NOW() WHERE login_id = 'writer1'");
 $wme = $W->enterBoard();
+ok($W->get('/board/install/')['status'] === 403, '관리자가 아닌 사람은 갱신 화면을 못 엶');
 ok(($wme['me']['name'] ?? '') === '김작성' && $wme['me']['is_admin'] === false, '가입한 사람은 사용 허가 없이 게시판에 들어옴 (관리자 아님)', json_encode($wme, JSON_UNESCAPED_UNICODE));
 $writerId = (int)$wme['me']['id'];
 [$s, $j] = $W->api('POST', '/posts', ['board_id' => $notice]);
@@ -382,6 +390,16 @@ ok($s === 200 && $moved === ['prv'] && !glob("$WWW/attach/pub/*/*/*"), '공개 �
 ok($anon->get('/board/gallery')['status'] === 401, '로그인 전용 게시판은 방문자에게 로그인 안내');
 [$s, $j] = $A->api('PUT', "/boards/$gallery", ['read_level' => 'public']);
 ok((int)one("SELECT COUNT(*) FROM rb_files WHERE board_id = $gallery AND area = 'pub'") === 2, '다시 공개로 바꾸면 pub 으로');
+
+// 게시판 아이콘: 정한 아이콘이 설명 앞에 보이고, 목록에 없는 이름은 버리고, 비우면 종류 기본
+[$s, $j] = $A->api('PUT', "/boards/$notice", ['description' => '교회 소식을 알려 드립니다', 'options' => ['icon' => 'megaphone']]);
+ok($s === 200 && ($j['data']['options']['icon'] ?? '') === 'megaphone', '게시판 아이콘 저장', err([$s, $j]));
+$page = $anon->get('/board/notice')['body'];
+ok(str_contains($page, 'rb-desc-ico') && str_contains($page, RajuBoard\RB_ICONS['megaphone']), '설명 앞에 정한 아이콘이 보임');
+[$s, $j] = $A->api('PUT', "/boards/$notice", ['options' => ['icon' => 'no-such-icon']]);
+ok($s === 200 && !isset($j['data']['options']['icon']), '없는 아이콘 이름은 버림', err([$s, $j]));
+$page = $anon->get('/board/notice')['body'];
+ok(str_contains($page, 'rb-desc-ico') && str_contains($page, RajuBoard\RB_ICONS['file-text']), '아이콘을 비우면 종류 기본(글) 아이콘');
 
 // ---------- 5. 교인 전용, 영상, 자료실 ----------
 section('5. 게시판 종류와 읽기 권한');
@@ -546,6 +564,92 @@ ok(($j['data']['storage']['level'] ?? '') === 'warn' || ($j['data']['storage']['
 $A->api('PUT', '/settings', ['quota_mb' => 10240]);
 
 // ---------- 9. 로그아웃·정지 즉시 반영 ----------
+// ---------- 8-1. 점검 보완 ----------
+section('8-1. 점검 보완 (동시 편집, 권한, 찾기, 파일 전송 …)');
+// 동시 편집: 내가 불러온 뒤 다른 곳에서 저장됐으면 덮어쓰지 않는다
+[$s, $j] = $W->api('POST', '/posts', ['board_id' => $notice, 'title' => '동시 편집', 'body' => '<p>처음</p>']);
+$c1 = $j['data']['id'];
+pdo()->exec("UPDATE rb_posts SET updated_at = '2026-01-01 10:00:00' WHERE id = $c1");
+$base0 = '2026-01-01 10:00:00';
+[$s, $j] = $W->api('PUT', "/posts/$c1", ['title' => '동시 편집 A', 'base_updated_at' => $base0]);
+ok($s === 200 && $j['data']['title'] === '동시 편집 A', '불러온 뒤 바뀐 것이 없으면 저장됨', err([$s, $j]));
+[$s, $j] = $W->api('PUT', "/posts/$c1", ['title' => '동시 편집 B', 'base_updated_at' => $base0]);
+ok($s === 409 && $j['error']['code'] === 'conflict' && (string)one('SELECT title FROM rb_posts WHERE id = ?', [$c1]) === '동시 편집 A', '그 사이 다른 곳에서 바뀌었으면 409 로 알리고 덮어쓰지 않음', err([$s, $j]));
+[$s, $j] = $W->api('PUT', "/posts/$c1", ['title' => '동시 편집 C']);
+ok($s === 200 && $j['data']['title'] === '동시 편집 C', '덮어쓰기는 base 없이 보내면 됨', err([$s, $j]));
+// 정리하면서 빠진 사진은 알린다
+[$s, $j] = $W->api('PUT', "/posts/$c1", ['body' => '<p>글</p><img src="data:image/png;base64,AAAA"><img src="file:///C:/a.png">']);
+ok($s === 200 && count($j['data']['warnings'] ?? []) === 1 && str_contains($j['data']['warnings'][0], '2장'), '본문에서 빠진 사진(data:, file:)은 경고로 알림', err([$s, $j]));
+// 글쓴이 이름: 편집자 이상만
+[$s, $j] = $W->api('PUT', "/posts/$c1", ['author_name' => '교육부']);
+ok($s === 422, '작성자는 글쓴이 이름을 바꿀 수 없음', err([$s, $j]));
+[$s, $j] = $A->api('PUT', "/posts/$c1", ['author_name' => '교육부']);
+ok($s === 200 && $j['data']['author_name'] === '교육부', '관리자는 글쓴이 이름을 바꿈', err([$s, $j]));
+// 사용 안 함 게시판에는 관리자만 씀
+$A->api('PUT', "/boards/$filesBoard", ['enabled' => false]);
+[$s, $j] = $W->api('POST', '/posts', ['board_id' => $filesBoard, 'title' => '꺼진 게시판']);
+ok($s === 403, '사용 안 함 게시판에는 작성자가 쓸 수 없음', err([$s, $j]));
+$A->api('PUT', "/boards/$filesBoard", ['enabled' => true]);
+// 휴지통 글에는 올리지 않음, HEIC 안내
+[$s, $j] = $W->api('POST', '/posts', ['board_id' => $gallery, 'title' => '올리기 시험']);
+$u1 = $j['data']['id'];
+$heic = sys_get_temp_dir() . '/rb-test.heic';
+file_put_contents($heic, "\0\0\0\x18ftypheic\0\0\0\0mif1heic" . str_repeat("\0", 64));
+[$s, $j] = $W->upload($u1, $heic, 'image', 'IMG_0001.HEIC');
+ok($s === 422 && str_contains($j['error']['message'] ?? '', 'HEIC'), '아이폰 HEIC 사진은 안내와 함께 거절', err([$s, $j]));
+$W->api('DELETE', "/posts/$u1");
+[$s, $j] = $W->upload($u1, $img, 'image', 'late.jpg');
+ok($s === 422 && str_contains($j['error']['message'] ?? '', '휴지통'), '휴지통의 글에는 파일을 올릴 수 없음', err([$s, $j]));
+// 찾기: 본문 뒤쪽 글자까지
+$long = str_repeat('가나다라마바사 ', 60) . '유일한낱말';
+[$s, $j] = $A->api('POST', '/posts', ['board_id' => $notice, 'title' => '긴 본문', 'body' => "<p>$long</p>", 'status' => 'published']);
+$long1 = $j['data']['id'];
+ok(str_contains($anon->get('/board/notice?q=' . rawurlencode('유일한낱말'))['body'], '긴 본문'), '본문 앞 200자 밖의 글자도 찾음');
+// 글 수: 고정 글 포함
+$visible = (int)one("SELECT COUNT(*) FROM rb_posts WHERE board_id = ? AND status = 'published' AND deleted_at IS NULL AND published_at <= NOW()", [$notice]);
+ok(str_contains($anon->get('/board/notice')['body'], "글 $visible" . '개'), '목록 위의 글 수는 고정 글을 포함한 전체 수', (string)$visible);
+// 조회수: 로봇은 세지 않고, 로그인하지 않은 방문자는 하루에 한 번
+$v0 = (int)one('SELECT views FROM rb_posts WHERE id = ?', [$long1]);
+$anon->req('GET', "/board/notice/$long1", null, ['User-Agent: Mozilla/5.0 (compatible; Googlebot/2.1)']);
+ok((int)one('SELECT views FROM rb_posts WHERE id = ?', [$long1]) === $v0, '검색 로봇의 조회는 세지 않음');
+$visitor = new Browser('visitor-views');
+$visitor->get("/board/notice/$long1");
+$visitor->get("/board/notice/$long1");
+$visitor->get("/board/notice/$long1");
+ok((int)one('SELECT views FROM rb_posts WHERE id = ?', [$long1]) === $v0 + 1, '같은 방문자의 새로고침은 한 번만 셈 (하루 쿠키)');
+// 비공개 파일: 이어받기(Range), ETag
+[$s, $j] = $W->api('POST', '/posts', ['board_id' => $filesBoard, 'title' => '이어받기 시험', 'status' => 'published']);
+[$s, $j] = $W->upload($j['data']['id'], $doc, 'file', '시험.pdf');
+$att = $j['data'];
+$r = $W->req('GET', $att['url'], null, ['Range: bytes=0-3']);
+ok($r['status'] === 206 && $r['body'] === '%PDF' && str_contains($r['head'], 'Content-Range: bytes 0-3/'), '큰 파일은 이어받기(Range)로 보냄', $r['head']);
+$r = $W->get($att['url']);
+preg_match('/^ETag:\s*(".*?")/mi', $r['head'], $em);
+$r2 = $W->req('GET', $att['url'], null, ['If-None-Match: ' . ($em[1] ?? 'x')]);
+ok($r['status'] === 200 && !empty($em[1]) && $r2['status'] === 304 && $r2['body'] === '', '같은 파일은 ETag 로 304 (다시 받지 않음)', $r['head']);
+// 저장공간 정리: 다른 글의 본문이 가져다 쓰는 사진은 지우지 않는다
+[$s, $j] = $A->api('POST', '/posts', ['board_id' => $notice, 'title' => '사진 주인']);
+$own = $j['data']['id'];
+[$s, $j] = $A->upload($own, $img, 'image', 'shared.jpg');
+$shared = $j['data']['id'] ?? 0;
+pdo()->exec("UPDATE rb_files SET created_at = NOW() - INTERVAL 3 DAY WHERE id = $shared");
+$ids = fn() => array_column($A->api('GET', '/storage/scan')[1]['data']['unused']['items'] ?? [], 'id');
+ok(in_array($shared, $ids(), true), '어느 글도 쓰지 않는 사진은 정리 후보', (string)$shared);
+$A->api('POST', '/posts', ['board_id' => $notice, 'title' => '사진 빌려 쓰는 글', 'body' => '<p><img src="/board/file/' . $shared . '"></p>']);
+ok(!in_array($shared, $ids(), true), '다른 글이 본문에 가져다 쓰는 사진은 정리 후보에서 뺌');
+// 관리 기록, 휴지통은 관리자가 오지 않아도 방문자 요청 뒤에 정리
+[$s, $j] = $A->api('GET', '/log');
+ok($s === 200 && $j['data']['total'] > 0 && isset($j['data']['items'][0]['action']), '관리 기록 보기 (관리자)', err([$s, $j]));
+[$s, $j] = $W->api('GET', '/log');
+ok($s === 403, '관리 기록은 관리자만', err([$s, $j]));
+[$s, $j] = $A->api('POST', '/posts', ['board_id' => $notice, 'title' => '오래된 휴지통 글']);
+$oldTrash = $j['data']['id'];
+$A->api('DELETE', "/posts/$oldTrash");
+pdo()->exec("UPDATE rb_posts SET deleted_at = NOW() - INTERVAL 40 DAY WHERE id = $oldTrash");
+pdo()->exec("DELETE FROM rb_meta WHERE k = 'last_purge'");
+$anon->get('/board/notice');
+ok(!one('SELECT 1 FROM rb_posts WHERE id = ?', [$oldTrash]), '휴지통 기한 정리는 방문자 화면을 연 뒤에도 돔 (관리자가 오지 않아도)');
+
 section('9. 로그아웃과 정지');
 $r = $W->get('/board/notice');
 preg_match('/name="csrf" value="([^"]+)"/', $r['body'], $m);

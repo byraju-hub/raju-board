@@ -3,7 +3,7 @@
 	import { onMount, onDestroy, untrack } from 'svelte';
 	import { page } from '$app/state';
 	import { beforeNavigate } from '$app/navigation';
-	import { api, errMsg } from '#lib/api.svelte.ts';
+	import { api, errMsg, ApiError } from '#lib/api.svelte.ts';
 	import { toast } from '#lib/toast.svelte.ts';
 	import { href, go } from '#lib/nav.ts';
 	import { date, toLocalInput, fromLocalInput, STATE_LABEL } from '#lib/fmt.ts';
@@ -39,6 +39,48 @@
 	let images = $state<FileItem[]>([]);
 	let files = $state<FileItem[]>([]);
 
+	// 같이 고치는 사람이 있을 때: 불러온(마지막으로 저장한) 시각을 같이 보내 서버가 먼저 바뀐 글을 덮어쓰지 않게 한다
+	let baseAt = '';
+	let force = false;
+	let conflict = $state(false);
+	let editorKey = $state(0); // 본문을 바깥에서 바꿨을 때(되살리기, 최신 글 불러오기) 편집기를 새로 열어 내용을 갱신
+	// 저장하지 못한 내용은 브라우저에 보관한다 (로그인이 풀리거나 창이 닫혀도 되살릴 수 있게)
+	const bakKey = $derived(`rb_bak_${id}`);
+	let offer = $state<{ t: number; title: string; body: string; author: string } | null>(null);
+	function keepLocal() {
+		try {
+			// 고친 내용이 있을 때만 쓴다. 지우는 것은 저장에 성공했거나 사용자가 버리겠다고 했을 때뿐이다 (열 때 비어 보인다고 지우면 되살릴 수 없다)
+			if (dirty && post && !isTrash) localStorage.setItem(bakKey, JSON.stringify({ t: Date.now(), title, body, author }));
+		} catch {
+			/* 저장소를 못 쓰면 보관하지 못할 뿐 */
+		}
+	}
+	function dropLocal() {
+		try {
+			localStorage.removeItem(bakKey);
+		} catch {
+			/* */
+		}
+	}
+	function checkLocal(p: Post) {
+		try {
+			const raw = localStorage.getItem(bakKey);
+			const b = raw ? JSON.parse(raw) : null;
+			offer = b && (b.title !== p.title || b.body !== p.body) ? b : null;
+			if (!offer) dropLocal();
+		} catch {
+			offer = null;
+		}
+	}
+	function restoreLocal() {
+		if (!offer) return;
+		title = offer.title;
+		body = offer.body;
+		author = offer.author || author;
+		offer = null;
+		editorKey++;
+	}
+
 	let saved = ''; // 마지막으로 저장한 게시 시각 (게시된 글에서 시각을 고쳤는지 비교)
 	const snapshot = () => JSON.stringify([title, body, author, videoUrl, videoTitle, pinned, pinnedUntil, schedule, when]);
 	const dirty = $derived.by(() => snapshot() !== savedSnap);
@@ -65,6 +107,8 @@
 		files = p.files;
 		saved = toLocalInput(p.published_at);
 		savedSnap = snapshot();
+		baseAt = p.updated_at;
+		conflict = false;
 	}
 
 	async function load() {
@@ -73,15 +117,22 @@
 			const p = await api.get<Post>(`/posts/${id}`);
 			board = await api.get<Board>(`/boards/${p.board_id}`);
 			fill(p);
+			editorKey++;
+			checkLocal(p);
 		} catch (e) {
 			error = errMsg(e);
 		}
 	}
-	onMount(load);
+	onMount(() => {
+		load();
+		window.addEventListener('rb-before-login', keepLocal);
+		return () => window.removeEventListener('rb-before-login', keepLocal);
+	});
 
 	/** 보낼 값. status 를 주면 상태도 바꾼다. */
 	function payload(status?: 'draft' | 'published') {
 		const d: Record<string, unknown> = { title: title.trim(), body, author_name: author.trim() };
+		if (baseAt && !force) d.base_updated_at = baseAt;
 		if (board?.kind === 'video') {
 			d.video_url = videoUrl.trim();
 			if (videoTitle.trim()) d.video_title = videoTitle.trim();
@@ -117,9 +168,13 @@
 				post = p;
 				saved = toLocalInput(p.published_at);
 				savedSnap = snap;
+				baseAt = p.updated_at;
+				conflict = false;
 			} else {
 				fill(p);
+				dropLocal();
 			}
+			if (p.warnings?.length) toast.show(p.warnings[0], true);
 			savedAt = new Date().toTimeString().slice(0, 5);
 			if (!quiet) {
 				if (status === 'published') toast.show(p.state === 'scheduled' ? `${date(p.published_at, true)}에 게시됩니다.` : '게시했습니다.');
@@ -129,11 +184,28 @@
 			return true;
 		} catch (e) {
 			saveError = errMsg(e);
-			if (!quiet) toast.show(saveError, true);
+			if (e instanceof ApiError && e.code === 'conflict') conflict = true; // 저절로 저장은 멈추고, 아래 안내에서 고르게 한다
+			else if (!quiet) toast.show(saveError, true);
 			return false;
 		} finally {
 			saving = false;
 		}
+	}
+
+	/** 다른 곳에서 먼저 바뀐 글: 내 내용으로 덮어쓰기 */
+	async function overwrite() {
+		force = true;
+		const ok = await save();
+		force = false;
+		if (ok) saveError = '';
+	}
+
+	/** 다른 곳에서 먼저 바뀐 글: 내 내용을 버리고 최신 글 불러오기 */
+	async function reloadLatest() {
+		if (!confirm('지금 고친 내용은 사라지고 서버의 최신 글을 불러옵니다. 계속할까요?')) return;
+		dropLocal();
+		saveError = '';
+		await load();
 	}
 
 	// 임시 저장 글: 고치고 3초 동안 손을 멈추면 저절로 저장
@@ -143,10 +215,22 @@
 		const draft = isDraft;
 		untrack(() => {
 			clearTimeout(timer);
-			if (d && draft) timer = setTimeout(() => save(undefined, true), 3000);
+			if (d && draft && !conflict) timer = setTimeout(() => save(undefined, true), 3000);
 		});
 	});
 	onDestroy(() => clearTimeout(timer));
+
+	// 고치는 동안 내용을 브라우저에도 보관 (손을 멈추고 1초 뒤)
+	let keepTimer: ReturnType<typeof setTimeout> | undefined;
+	$effect(() => {
+		snapshot();
+		const d = dirty;
+		untrack(() => {
+			clearTimeout(keepTimer);
+			if (d) keepTimer = setTimeout(keepLocal, 1000);
+		});
+	});
+	onDestroy(() => clearTimeout(keepTimer));
 
 	// 저장하지 않은 내용이 있으면 떠나기 전에 묻는다
 	beforeNavigate((nav) => {
@@ -217,6 +301,7 @@
 		try {
 			await api.del(`/posts/${post.id}`);
 			savedSnap = snapshot(); // 떠날 때 묻지 않도록
+			dropLocal();
 			toast.show(empty ? '빈 글을 지웠습니다.' : '휴지통으로 옮겼습니다.');
 			go(`/b/${post.board_id}`);
 		} catch (e) {
@@ -228,6 +313,7 @@
 		if (!post) return;
 		try {
 			fill(await api.post<Post>(`/posts/${post.id}/restore`));
+			editorKey++;
 			toast.show('되살렸습니다. 임시 저장 상태입니다.');
 		} catch (e) {
 			toast.show(errMsg(e), true);
@@ -268,6 +354,23 @@
 			{/if}
 		</div>
 	</div>
+
+	{#if conflict}
+		<div class="notice bad" role="alert">
+			<CircleAlert />
+			<span class="grow">다른 곳(다른 창이나 다른 사람)에서 이 글이 먼저 바뀌어 저장하지 않았습니다. 내 내용은 그대로 남아 있습니다.</span>
+			<button class="sm" onclick={overwrite}>내 내용으로 덮어쓰기</button>
+			<button class="sm" onclick={reloadLatest}>최신 글 불러오기</button>
+		</div>
+	{/if}
+	{#if offer}
+		<div class="notice warn">
+			<RotateCcw />
+			<span class="grow">저장하지 못한 내용이 이 브라우저에 남아 있습니다 ({new Date(offer.t).toLocaleString('ko-KR')}). 되살릴까요?</span>
+			<button class="sm" onclick={restoreLocal}>되살리기</button>
+			<button class="sm" onclick={() => { offer = null; dropLocal(); }}>버리기</button>
+		</div>
+	{/if}
 
 	{#if isTrash}
 		<div class="notice warn">
@@ -313,7 +416,9 @@
 
 			<section class="block">
 				{#if board.kind === 'gallery' || board.kind === 'video'}<h2><FileText />설명</h2>{/if}
-				<Editor value={post.body} onchange={(h) => (body = h)} onimage={board.kind === 'gallery' ? undefined : uploadInline} />
+				{#key editorKey}
+					<Editor value={body} onchange={(h) => (body = h)} onimage={board.kind === 'gallery' ? undefined : uploadInline} />
+				{/key}
 			</section>
 
 			<section class="block">
@@ -369,7 +474,7 @@
 				<div class="group">
 					<label class="field last">
 						<span>글쓴이 이름</span>
-						<input type="text" bind:value={author} maxlength="50" disabled={isTrash} />
+						<input type="text" bind:value={author} maxlength="50" disabled={isTrash || !post.can_pin} title={post.can_pin ? '' : '글쓴이 이름은 게시판 편집자만 바꿀 수 있습니다'} />
 						<span class="hint">예: 교육부</span>
 					</label>
 				</div>

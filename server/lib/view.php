@@ -51,6 +51,8 @@ function rb_page(string $title, string $content, array $meta = []): never
         'rb_auth' => rb_auth_links($user), 'rb_board' => $board,
         'rb_boards' => array_values(array_filter(boards_all(true), fn($b) => can_read($b, $user))),
     ];
+    // 화면을 보내는 동안 세션 파일 잠금을 풀어 같은 사람의 다른 요청(사진 여러 장 등)이 줄 서지 않게 한다
+    if (session_status() === PHP_SESSION_ACTIVE) session_write_close();
     http_response_code((int)($meta['status'] ?? 200));
     header('Content-Type: text/html; charset=utf-8');
     header($user ? 'Cache-Control: private, no-store' : 'Cache-Control: no-cache');
@@ -68,6 +70,19 @@ function rb_page(string $title, string $content, array $meta = []): never
 function rb_message(string $title, string $message, int $status = 200, array $opt = []): never
 {
     rb_page($title, rb_view('message', ['title' => $title, 'message' => $message, 'login' => !empty($opt['login']), 'status' => $status]), ['status' => $status, 'noindex' => true]);
+}
+
+/** 데이터베이스까지 막혔을 때의 비상 안내 화면 (설정·사이트 틀·DB 를 쓰지 않는다) */
+function rb_fatal_page(string $title, string $message, int $status = 500): never
+{
+    http_response_code($status);
+    header('Content-Type: text/html; charset=utf-8');
+    header('Cache-Control: no-store');
+    echo '<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>'
+        . e($title) . '</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;font:16px/1.6 "Pretendard Variable",Pretendard,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;color:#172033;background:#fff}'
+        . 'main{max-width:420px;padding:24px;text-align:center}h1{font-size:22px;margin:0 0 8px}p{color:#465067;margin:0 0 20px}a{color:#2f4a8a}</style></head><body><main><h1>'
+        . e($title) . '</h1><p>' . e($message) . '</p><a href="' . e(rb_url('')) . '">처음으로</a></main></body></html>';
+    exit;
 }
 
 /** 머리글의 로그인 / ○○○님 · 로그아웃 */
