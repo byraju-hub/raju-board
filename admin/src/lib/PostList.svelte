@@ -97,6 +97,23 @@
 		}
 	}
 
+	// 휴지통 비우기 (관리자): 모든 게시판의 휴지통 글을 사진·첨부와 함께 한 번에
+	let emptying = $state(false);
+	async function emptyTrash() {
+		if (!confirm('모든 게시판의 휴지통을 비울까요? 휴지통의 글이 사진·첨부파일과 함께 완전히 지워지고 되돌릴 수 없습니다.')) return;
+		emptying = true;
+		try {
+			const r = await api.post<{ posts: number }>('/storage/empty-trash');
+			toast.show(`휴지통의 글 ${r.posts}개를 완전히 지웠습니다.`);
+			pageNo = 1;
+			load();
+		} catch (e) {
+			toast.show(errMsg(e), true);
+		} finally {
+			emptying = false;
+		}
+	}
+
 	// 새 글 메뉴 (게시판을 고르지 않았을 때)
 	let menuOpen = $state(false);
 	function closeMenu(e: MouseEvent) {
@@ -170,7 +187,12 @@
 	</div>
 
 	{#if status === 'trash'}
-		<p class="muted small">휴지통의 글은 설정한 날짜가 지나면 사진·첨부와 함께 저절로 지워집니다.</p>
+		<div class="trash-note">
+			<p class="muted small">휴지통의 글은 설정한 날짜가 지나면 사진·첨부와 함께 저절로 지워집니다.</p>
+			{#if api.isAdmin && list && list.total > 0}
+				<button class="danger sm" onclick={emptyTrash} disabled={emptying}><Trash2 />휴지통 비우기</button>
+			{/if}
+		</div>
 	{/if}
 
 	{#if error}
@@ -294,6 +316,17 @@
 		gap: 8px 16px;
 		flex-wrap: wrap;
 		margin-bottom: 16px;
+	}
+	.trash-note {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 8px 16px;
+		flex-wrap: wrap;
+		margin-bottom: 12px;
+	}
+	.trash-note p {
+		margin: 0;
 	}
 	.bar .tabs {
 		margin-bottom: 0;

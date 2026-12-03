@@ -4,6 +4,10 @@ import type { Accent, FontUse, Me, MePayload } from './types.ts';
 
 const RETURN_KEY = 'rb_admin_return';
 
+/** 사이트 틀 안(iframe)에서 열렸는가: 방문자 화면의 글쓰기·고치기. 관리 메뉴는 숨기고, 돌아가는 곳은 사이트의 게시판 목록이다. */
+export const embed = typeof window !== 'undefined' && window.parent !== window && new URLSearchParams(location.search).has('embed');
+if (embed) document.documentElement.classList.add('embed');
+
 /** 관리 API 주소. 운영: /board/admin/ 옆의 /board/api. 개발(npm run dev): /board/api 를 시험 사이트로 넘긴다. */
 function apiBase(): string {
 	if (import.meta.env.DEV) return '/board/api';
@@ -36,6 +40,11 @@ class Api {
 
 	private goLogin(url: string) {
 		window.dispatchEvent(new Event('rb-before-login')); // 쓰던 글을 브라우저에 보관할 기회
+		if (embed) {
+			// 틀 안에서는 바깥 화면을 다시 열면 서버가 로그인으로 보냈다가 이 글쓰기 화면으로 되돌려 준다
+			window.top!.location.href = window.top!.location.href;
+			return;
+		}
 		try {
 			sessionStorage.setItem(RETURN_KEY, location.hash);
 		} catch {
@@ -57,6 +66,21 @@ class Api {
 			throw new ApiError(json.error?.code ?? 'error', json.error?.message ?? '요청을 처리하지 못했습니다.', res.status);
 		}
 		return json.data as T;
+	}
+
+	/** 아무것도 쓰지 않고 나온 새 글을 지운다. 창을 닫는 중에도 보내지도록 keepalive. 실패해도 조용히 넘어간다(하루 뒤 서버가 정리). */
+	discardEmpty(id: number) {
+		try {
+			void fetch(apiBase() + `/posts/${id}/discard-empty`, {
+				method: 'POST',
+				credentials: 'same-origin',
+				keepalive: true,
+				headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': this.csrf },
+				body: '{}'
+			}).catch(() => {});
+		} catch {
+			/* 무시 */
+		}
 	}
 
 	async call<T = unknown>(method: string, path: string, body?: unknown): Promise<T> {
@@ -169,6 +193,14 @@ export function applyFont(f: FontUse | undefined) {
 		r.setProperty('--content-font', f.family);
 	}
 }
+
+/** 사이트의 게시판 목록 주소 (머리글·바닥글이 있는 화면) */
+export const publicBoardUrl = (slug?: string) => (api.info?.board_url ?? '') + (slug ?? '');
+
+/** 틀 안에서는 바깥 화면 전체를 옮긴다 */
+export const leaveTo = (url: string) => {
+	(window.top ?? window).location.href = url;
+};
 
 /** 실패한 호출의 메시지 */
 export const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e));

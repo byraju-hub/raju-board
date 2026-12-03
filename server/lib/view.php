@@ -15,6 +15,7 @@ require_once __DIR__ . '/icons.php';
 //   $rb_auth     로그인/로그아웃 HTML 조각 (머리글에 그대로 넣으면 됨)
 //   $rb_boards   읽을 수 있는 게시판 목록 (메뉴를 만들 때)
 //   $rb_board    지금 게시판 (없으면 null)
+//   $rb_mode     '' 또는 'write'(글쓰기·고치기 화면: 넓게 쓰고 왼쪽 하위 메뉴는 빼도 된다)
 
 /** views/{name}.php 를 그려 문자열로 */
 function rb_view(string $name, array $vars = []): string
@@ -48,7 +49,7 @@ function rb_page(string $title, string $content, array $meta = []): never
 
     $vars = [
         'rb_title' => $title, 'rb_head' => $head, 'rb_content' => $content, 'rb_user' => $user,
-        'rb_auth' => rb_auth_links($user), 'rb_board' => $board,
+        'rb_auth' => rb_auth_links($user), 'rb_board' => $board, 'rb_mode' => (string)($meta['mode'] ?? ''),
         'rb_boards' => array_values(array_filter(boards_all(true), fn($b) => can_read($b, $user))),
     ];
     // 화면을 보내는 동안 세션 파일 잠금을 풀어 같은 사람의 다른 요청(사진 여러 장 등)이 줄 서지 않게 한다

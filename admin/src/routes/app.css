@@ -45,6 +45,11 @@ body {
 	word-break: keep-all;
 	overflow-wrap: break-word;
 }
+/* 사이트 틀 안(iframe)에서는 사이트 바탕이 보이게 */
+html.embed,
+html.embed body {
+	background: transparent;
+}
 ::selection {
 	background: color-mix(in srgb, var(--accent) 20%, #fff);
 }

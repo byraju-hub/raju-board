@@ -5,7 +5,7 @@
 	import { page } from '$app/state';
 	import { FileText, LayoutList, Settings, ExternalLink, LogOut, CircleUserRound, TriangleAlert, HardDrive, History } from '@lucide/svelte';
 	import { size } from '#lib/fmt.ts';
-	import { api } from '#lib/api.svelte.ts';
+	import { api, embed } from '#lib/api.svelte.ts';
 	import { toast } from '#lib/toast.svelte.ts';
 	import { href } from '#lib/nav.ts';
 
@@ -25,9 +25,10 @@
 {:else if api.fatal}
 	<div class="boot">
 		<p class="notice bad"><TriangleAlert />{api.fatal}</p>
-		{#if api.info?.board_url}<a href={api.info.board_url}>게시판으로 돌아가기</a>{/if}
+		{#if api.info?.board_url}<a href={api.info.board_url} target={embed ? '_top' : undefined}>게시판으로 돌아가기</a>{/if}
 	</div>
 {:else if api.me}
+	{#if !embed}
 	<header class="top">
 		<div class="inner">
 			<a class="brand" href={href('/')}>
@@ -50,7 +51,8 @@
 			</div>
 		</div>
 	</header>
-	{#if api.isAdmin && api.info?.storage && api.info.storage.level !== 'ok' && !on('/storage')}
+	{/if}
+	{#if !embed && api.isAdmin && api.info?.storage && api.info.storage.level !== 'ok' && !on('/storage')}
 		<p class="space {api.info.storage.level}">
 			<TriangleAlert />저장 공간을 {Math.round((api.info.storage.used / api.info.storage.quota) * 100)}% 썼습니다 ({size(api.info.storage.used)} / {size(api.info.storage.quota)}).
 			<a href={href('/storage')}>정리하기</a>

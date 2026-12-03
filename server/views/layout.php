@@ -1,7 +1,7 @@
 <?php
 namespace RajuBoard;
 // 기본 화면 틀. 사이트 틀(설정의 layout)이 없을 때 쓴다. 사이트 틀을 만들 때 이 파일을 본보기로 삼으면 된다.
-// 받는 값: $rb_title, $rb_head, $rb_content, $rb_user, $rb_auth, $rb_boards, $rb_board (lib/view.php 참고)
+// 받는 값: $rb_title, $rb_head, $rb_content, $rb_user, $rb_auth, $rb_boards, $rb_board, $rb_mode (lib/view.php 참고)
 ?><!DOCTYPE html>
 <html lang="ko">
 <head>
@@ -10,7 +10,7 @@ namespace RajuBoard;
 <title><?= e($rb_title) ?></title>
 <?= $rb_head ?>
 </head>
-<body class="rb-default">
+<body class="rb-default<?= $rb_mode !== '' ? ' rb-mode-' . e($rb_mode) : '' ?>">
 <header class="rb-top">
   <div class="rb-wrap rb-top-in">
     <a class="rb-brand" href="<?= e(rb_url('')) ?>"><?= e((string)setting('site_name') ?: '게시판') ?></a>

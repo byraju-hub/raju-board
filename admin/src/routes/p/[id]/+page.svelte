@@ -3,7 +3,7 @@
 	import { onMount, onDestroy, untrack } from 'svelte';
 	import { page } from '$app/state';
 	import { beforeNavigate } from '$app/navigation';
-	import { api, errMsg, ApiError } from '#lib/api.svelte.ts';
+	import { api, errMsg, ApiError, embed, publicBoardUrl, leaveTo } from '#lib/api.svelte.ts';
 	import { toast } from '#lib/toast.svelte.ts';
 	import { href, go } from '#lib/nav.ts';
 	import { date, toLocalInput, fromLocalInput, STATE_LABEL } from '#lib/fmt.ts';
@@ -123,6 +123,11 @@
 			error = errMsg(e);
 		}
 	}
+	// 틀 안에서 새 글이 만들어지면 바깥 화면 주소를 그 글의 것으로 (새로고침해도 같은 글)
+	$effect(() => {
+		if (embed && post) window.parent.postMessage({ rb: 'post', id: post.id }, location.origin);
+	});
+
 	onMount(() => {
 		load();
 		window.addEventListener('rb-before-login', keepLocal);
@@ -220,6 +225,14 @@
 	});
 	onDestroy(() => clearTimeout(timer));
 
+	// 아무것도 쓰지 않고 나오면 빈 임시 저장 글은 지운다 (화면을 옮길 때, 창을 닫거나 사이트로 돌아갈 때)
+	function discardIfBlank() {
+		if (!post || !isDraft || post.published_at || dirty) return;
+		const blank = !title.trim() && !body.replace(/<[^>]*>/g, '').trim() && !/<(img|iframe|video)\b/i.test(body) && !images.length && !files.length && !post.video_id && !videoUrl.trim();
+		if (blank) api.discardEmpty(post.id);
+	}
+	onDestroy(discardIfBlank);
+
 	// 고치는 동안 내용을 브라우저에도 보관 (손을 멈추고 1초 뒤)
 	let keepTimer: ReturnType<typeof setTimeout> | undefined;
 	$effect(() => {
@@ -303,7 +316,8 @@
 			savedSnap = snapshot(); // 떠날 때 묻지 않도록
 			dropLocal();
 			toast.show(empty ? '빈 글을 지웠습니다.' : '휴지통으로 옮겼습니다.');
-			go(`/b/${post.board_id}`);
+			if (embed) leaveTo(publicBoardUrl(board?.slug));
+			else go(`/b/${post.board_id}`);
 		} catch (e) {
 			toast.show(errMsg(e), true);
 		}
@@ -326,17 +340,17 @@
 	}
 </script>
 
-<svelte:window onbeforeunload={onBeforeUnload} onkeydown={onKey} />
+<svelte:window onbeforeunload={onBeforeUnload} onpagehide={discardIfBlank} onkeydown={onKey} />
 
 {#if error}
 	<p class="notice bad"><CircleAlert />{error}</p>
-	<a href={href('/')}>글 목록으로</a>
+	<a href={embed ? publicBoardUrl() : href('/')} target={embed ? '_top' : undefined}>글 목록으로</a>
 {:else if !post || !board}
 	<p class="muted">불러오는 중…</p>
 {:else}
 	<div class="page-head">
 		<div>
-			<a class="back" href={href(`/b/${board.id}`)}><ArrowLeft />{board.name}</a>
+			<a class="back" href={embed ? publicBoardUrl(board.slug) : href(`/b/${board.id}`)} target={embed ? '_top' : undefined}><ArrowLeft />{board.name}</a>
 			<h1 class="row">
 				{post.state === 'draft' && !post.published_at && !post.title ? '새 글' : '글 고치기'}
 				<span class="tag {post.state}">{STATE_LABEL[post.state]}</span>

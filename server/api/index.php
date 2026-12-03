@@ -220,6 +220,16 @@ try {
         json_out(null);
     }
 
+    // 아무것도 쓰지 않고 나온 새 글(빈 임시 저장 글)은 지운다: 제목·본문·영상·사진·첨부가 모두 비어 있고 한 번도 게시한 적이 없을 때만
+    if ($m = match_route('/posts/{id}/discard-empty', $route) and $method === 'POST') {
+        [$p, $b] = need_post((int)$m['id'], $me, true);
+        $blank = $p['deleted_at'] === null && $p['status'] === 'draft' && $p['published_at'] === null && trim((string)$p['title']) === ''
+            && trim(rb_plain_text((string)$p['body'])) === '' && !preg_match('/<(img|iframe|video)\b/i', (string)$p['body'])
+            && (string)($p['video_id'] ?? '') === '' && !files_of_post($p['id']);
+        if ($blank) post_destroy($p);
+        json_out(['discarded' => $blank]);
+    }
+
     // 파일 (multipart: file, kind=image|file)
     if ($m = match_route('/posts/{id}/files', $route) and $method === 'POST') {
         [$p, $b] = need_post((int)$m['id'], $me, true);

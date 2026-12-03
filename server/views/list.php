@@ -28,7 +28,7 @@ $url = fn(array $p) => rb_url($board['slug'] . '/' . $p['id']);
         <input type="search" name="q" value="<?= e($search) ?>" placeholder="제목·내용 찾기" aria-label="찾을 말">
       </form>
       <?php if (can_write($board, $user)): ?>
-        <a class="rb-btn primary" href="<?= e(rb_url('admin/') . '#/b/' . $board['id'] . '/new') ?>"><?= icon('pen-line') ?>글쓰기</a>
+        <a class="rb-btn primary" href="<?= e(rb_url($board['slug'] . '/write')) ?>"><?= icon('pen-line') ?>글쓰기</a>
       <?php endif; ?>
     </div>
   </div>

@@ -244,3 +244,8 @@
 @media (prefers-reduced-motion: reduce) {
   .rb *, .rb-default * { transition: none !important; }
 }
+
+/* 글쓰기·고치기: 관리 화면의 편집기를 담는 틀 */
+.rb-write { margin: 0 0 16px; }
+.rb-write-frame { display: block; width: 100%; min-height: 560px; border: 0; background: transparent; }
+.rb-mode-write .rb-main { padding-top: 16px; padding-bottom: 24px; }

@@ -67,7 +67,7 @@ $showViews = ($board['options']['show_views'] ?? true) !== false;
     <?php endif; ?>
     <p class="rb-actions">
       <a class="rb-btn" href="<?= e(rb_url($board['slug'])) ?>"><?= icon('list') ?>목록</a>
-      <?php if ($can_edit): ?><a class="rb-btn" href="<?= e(rb_url('admin/') . '#/p/' . $post['id']) ?>"><?= icon('pencil') ?>고치기</a><?php endif; ?>
+      <?php if ($can_edit): ?><a class="rb-btn" href="<?= e(rb_url($board['slug'] . '/write/' . $post['id'])) ?>"><?= icon('pencil') ?>고치기</a><?php endif; ?>
     </p>
   </footer>
 </article>

@@ -106,6 +106,24 @@ try {
             ['description' => $desc, 'board' => $board]);
     }
 
+    // 글쓰기·고치기: 사이트 머리글·바닥글 안에서 관리 화면의 편집기를 연다
+    if (($parts[1] ?? '') === 'write' && (count($parts) === 2 || (count($parts) === 3 && ctype_digit($parts[2])))) {
+        if (!$user) {
+            header('Location: ' . rb_url('login', ['r' => $_SERVER['REQUEST_URI'] ?? '']), true, 303);
+            exit;
+        }
+        $wp = null;
+        if (count($parts) === 3) {
+            $wp = post_get((int)$parts[2]);
+            if (!$wp || $wp['board_id'] !== $board['id']) rb_message('글이 없습니다', '지워졌거나 잘못된 주소입니다.', 404);
+            if (!can_edit_post($board, $wp, $user)) rb_message('고칠 수 없는 글입니다', '이 글을 고칠 권한이 없습니다.', 403);
+        } elseif (!can_write($board, $user)) {
+            rb_message('글을 쓸 수 없습니다', '이 게시판에 글을 쓸 권한이 없습니다.', 403);
+        }
+        rb_page(($wp ? '글 고치기' : '글쓰기') . ' - ' . $board['name'], rb_view('write', ['board' => $board, 'post' => $wp]),
+            ['board' => $board, 'noindex' => true, 'mode' => 'write']);
+    }
+
     // 글 보기
     if (count($parts) === 2 && ctype_digit($parts[1])) {
         $p = post_get((int)$parts[1]);
