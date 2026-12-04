@@ -139,7 +139,7 @@ function file_upload(array $board, array $post, array $user, array $up, string $
     if ($count >= 200) return '한 글에 붙일 수 있는 파일은 200개까지입니다.';
 
     if ($kind === 'image') {
-        $area = board_is_public($board) ? 'pub' : 'prv';
+        $area = file_area_for($board, $post);
         $dir = attach_dir($area) . '/' . $sub;
         if (!is_dir($dir) && !@mkdir($dir, 0755, true)) return '저장 폴더를 만들지 못했습니다.';
         $img = image_to_webp((string)$up['tmp_name'], "$dir/$rand.webp", "$dir/{$rand}_t.webp");
@@ -279,11 +279,27 @@ function file_destroy(array $f): void
     }
 }
 
-/** 게시판이 공개 ↔ 비공개로 바뀌면 그 게시판의 사진을 pub ↔ prv 로 옮긴다 */
-function files_rearea_board(array $board): void
+/**
+ * 사진을 둘 곳. 공개 게시판의 게시한 글(예약 포함)만 pub(웹에서 바로 열림), 임시 저장·휴지통 글과 공개가 아닌 게시판은 prv(권한 확인).
+ * 그래서 아직 게시하지 않았거나 지운 글의 사진은 주소를 알아도 열리지 않는다.
+ */
+function file_area_for(array $board, array $post): string
 {
-    $to = board_is_public($board) ? 'pub' : 'prv';
-    foreach (rows('SELECT * FROM ' . t('files') . " WHERE board_id = ? AND kind = 'image' AND area <> ?", [$board['id'], $to]) as $f) {
+    return board_is_public($board) && $post['status'] === 'published' && $post['deleted_at'] === null ? 'pub' : 'prv';
+}
+
+/** 사진을 있어야 할 곳(pub ↔ prv)으로 옮긴다: 게시판의 공개 여부가 바뀌었을 때(게시판 전체), 글을 게시·내림·휴지통·되살릴 때($postId) */
+function files_rearea_board(array $board, ?int $postId = null): void
+{
+    $sql = 'SELECT f.*, p.status AS p_status, p.deleted_at AS p_deleted_at FROM ' . t('files') . ' f JOIN ' . t('posts') . " p ON p.id = f.post_id WHERE f.board_id = ? AND f.kind = 'image'";
+    $args = [$board['id']];
+    if ($postId !== null) {
+        $sql .= ' AND f.post_id = ?';
+        $args[] = $postId;
+    }
+    foreach (rows($sql, $args) as $f) {
+        $to = file_area_for($board, ['status' => $f['p_status'], 'deleted_at' => $f['p_deleted_at']]);
+        if ($f['area'] === $to) continue;
         $f = file_decode($f);
         $moved = true;
         foreach (array_filter([$f['path'], $f['thumb_path']]) as $p) {
@@ -361,6 +377,21 @@ function file_send(array $f, bool $thumb = false): never
     }
     fclose($fh);
     exit;
+}
+
+/**
+ * 본문의 사진 주소(file/{번호})를 바로 열리는 주소(attach/pub/…)로 바꾼다. 공개된 사진만 바꾸고 나머지는 그대로 둔다.
+ * 본문에는 게시판 공개 여부가 바뀌어도 쓸 수 있는 file/{번호} 를 저장하고, 화면에 보낼 때만 바꿔서 사진마다 PHP 를 거치지 않게 한다.
+ */
+function rb_body_direct_images(string $body): string
+{
+    $prefix = preg_quote(rb_url('file/'), '#');
+    if (!preg_match_all('#src="' . $prefix . '(\d+)"#', $body, $m)) return $body;
+    $files = files_by_ids($m[1]);
+    return (string)preg_replace_callback('#src="' . $prefix . '(\d+)"#', function ($x) use ($files) {
+        $f = $files[(int)$x[1]] ?? null;
+        return $f && $f['kind'] === 'image' && $f['area'] === 'pub' ? 'src="' . e(file_url($f)) . '"' : $x[0];
+    }, $body);
 }
 
 /** 원래 파일 이름 정리 (경로·제어 문자 제거, 100자) */

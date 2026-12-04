@@ -64,14 +64,17 @@ function in_int(array $src, string $k, int $default = 0): int
     return is_numeric($v) ? (int)$v : $default;
 }
 
-/** 다른 사이트에서 보낸 요청이면 막는다 (Origin 의 주소가 이 사이트와 다를 때). */
+/** 다른 사이트에서 보낸 요청이면 막는다 (Origin 의 주소·포트가 이 사이트와 다를 때). */
 function check_origin(): void
 {
     $origin = $_SERVER['HTTP_ORIGIN'] ?? '';
     if ($origin === '' || $origin === 'null') return;
-    $oh = strtolower((string)parse_url($origin, PHP_URL_HOST));
-    $hh = strtolower(preg_replace('/:\d+$/', '', (string)($_SERVER['HTTP_HOST'] ?? '')));
-    if ($oh !== $hh) json_fail('forbidden_origin', '허용되지 않는 요청입니다.', 403);
+    $o = parse_url($origin);
+    // 브라우저는 기본 포트(80, 443)를 Origin 에 적지 않고, Host 도 기본 포트면 포트를 붙이지 않는다
+    $oh = strtolower((string)($o['host'] ?? '')) . (isset($o['port']) ? ':' . $o['port'] : '');
+    $hh = strtolower((string)($_SERVER['HTTP_HOST'] ?? ''));
+    $hh = preg_replace('/:(80|443)$/', '', $hh);
+    if ($oh === '' || $oh !== $hh) json_fail('forbidden_origin', '허용되지 않는 요청입니다.', 403);
 }
 
 function client_ip(): string

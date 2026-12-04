@@ -27,8 +27,11 @@ require_once __DIR__ . '/sanitize.php';
 require_once __DIR__ . '/youtube.php';
 require_once __DIR__ . '/audit.php';
 
-date_default_timezone_set('Asia/Seoul');
-mb_internal_encoding('UTF-8');
+// 사이트 화면이 embed.php 로 부를 때는 사이트 전체의 시간대·글자 설정을 바꾸지 않는다 (embed.php 가 함수 안에서만 잠시 바꾼다)
+if (!defined(__NAMESPACE__ . '\RB_EMBED')) {
+    date_default_timezone_set('Asia/Seoul');
+    mb_internal_encoding('UTF-8');
+}
 
 /** data/config.php 의 설정. 설치 전이면 null. */
 function rb_config(bool $reload = false): ?array

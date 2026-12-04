@@ -26,7 +26,6 @@
 		kind: 'normal' as Kind,
 		description: '',
 		read_level: 'public' as ReadLevel,
-		comment_level: 'off',
 		per_page: 15,
 		sort_order: 100,
 		enabled: true,
@@ -46,7 +45,6 @@
 			kind: b.kind,
 			description: b.description,
 			read_level: b.read_level,
-			comment_level: b.comment_level,
 			per_page: b.per_page,
 			sort_order: b.sort_order,
 			enabled: !!b.enabled,
@@ -89,7 +87,6 @@
 			kind: f.kind,
 			description: f.description.trim(),
 			read_level: f.read_level,
-			comment_level: f.comment_level,
 			per_page: Number(f.per_page),
 			sort_order: Number(f.sort_order),
 			enabled: f.enabled,
@@ -211,7 +208,7 @@
 				{#each Object.entries(api.info?.kinds ?? {}) as [k, label] (k)}
 					{@const Icon = KIND_ICON[k as Kind]}
 					<label class="kind" class:on={f.kind === k}>
-						<input type="radio" name="kind" value={k} checked={f.kind === k} onchange={() => setKind(k as Kind)} disabled={!isNew && !!board?.post_count && board.kind !== k} />
+						<input type="radio" name="kind" value={k} checked={f.kind === k} onchange={() => setKind(k as Kind)} disabled={!isNew && !!board?.post_total && board.kind !== k} />
 						<Icon />
 						<span>
 							<b>{label}</b>
@@ -220,7 +217,7 @@
 					</label>
 				{/each}
 			</div>
-			{#if !isNew && board?.post_count}<span class="hint">글이 있는 게시판은 종류를 바꿀 수 없습니다.</span>{/if}
+			{#if !isNew && board?.post_total}<span class="hint">글이 있는 게시판(휴지통 포함)은 종류를 바꿀 수 없습니다.</span>{/if}
 		</div>
 
 		<label class="field">
@@ -255,15 +252,6 @@
 					{:else}아래에서 역할을 준 사람(열람자 이상)만 읽습니다.{/if}
 				</span>
 			</label>
-			<label class="field">
-				<span>댓글</span>
-				<select bind:value={f.comment_level}>
-					{#each Object.entries(api.info?.comment_levels ?? {}) as [k, label] (k)}
-						<option value={k}>{label}</option>
-					{/each}
-				</select>
-				<span class="hint">댓글 화면은 다음 버전에서 엽니다. 지금은 설정만 저장됩니다.</span>
-			</label>
 		</div>
 
 		<div class="grid2">
@@ -288,7 +276,7 @@
 			<button type="submit" class="primary" disabled={saving}>{#if isNew}<Plus />만들기{:else}<Save />저장{/if}</button>
 			{#if board}
 				<span class="grow"></span>
-				<button type="button" class="ghost danger" onclick={remove} disabled={!!board.post_count} title={board.post_count ? '글이 있는 게시판은 지울 수 없습니다' : ''}><Trash2 />게시판 지우기</button>
+				<button type="button" class="ghost danger" onclick={remove} disabled={!!board.post_total} title={board.post_total ? '글이 있는 게시판(휴지통 포함)은 지울 수 없습니다' : ''}><Trash2 />게시판 지우기</button>
 			{/if}
 		</div>
 	</form>

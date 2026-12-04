@@ -27,7 +27,7 @@ function rb_view(string $name, array $vars = []): string
     return (string)ob_get_clean();
 }
 
-/** 화면 하나를 틀에 넣어 보내고 끝낸다. $meta: description, image, type, board, noindex, status */
+/** 화면 하나를 틀에 넣어 보내고 끝낸다. $meta: description, image, type, board, noindex, status, mode, feed(RSS 주소) */
 function rb_page(string $title, string $content, array $meta = []): never
 {
     $user = current_user();
@@ -40,6 +40,7 @@ function rb_page(string $title, string $content, array $meta = []): never
     // 관리 화면에서 정한 글꼴 (사이트 CSS 의 --rb-font 가 뒤에 오면 사이트 쪽이 이긴다)
     $head .= rb_font_head();
     if (!empty($meta['description'])) $head .= '<meta name="description" content="' . e(mb_substr((string)$meta['description'], 0, 160)) . '">' . "\n";
+    if (!empty($meta['feed'])) $head .= '<link rel="alternate" type="application/rss+xml" title="' . e($title) . '" href="' . e((string)$meta['feed']) . '">' . "\n";
     if (!empty($meta['noindex'])) $head .= '<meta name="robots" content="noindex">' . "\n";
     $og = ['og:type' => $meta['type'] ?? 'website', 'og:title' => $title, 'og:url' => $self];
     if (!empty($meta['description'])) $og['og:description'] = mb_substr((string)$meta['description'], 0, 200);

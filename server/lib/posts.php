@@ -231,6 +231,7 @@ function post_save(array $board, array $post, array $user, array $in): array|str
     q('UPDATE ' . t('posts') . ' SET ' . implode(', ', array_map(fn($k) => "`$k` = ?", array_keys($set))) . ', updated_at = NOW() WHERE id = ?', [...array_values($set), $post['id']]);
     $fresh = post_get($post['id']);
     if ($board['kind'] === 'gallery' && !$fresh['cover_file_id']) post_fix_cover($fresh);
+    if (($set['status'] ?? $post['status']) !== $post['status']) files_rearea_board($board, $post['id']); // 게시 ↔ 임시 저장: 사진 위치를 맞춘다
     return post_get($post['id']);
 }
 
@@ -244,11 +245,25 @@ function post_fix_cover(array $p): void
 function post_trash(array $p, array $user): void
 {
     q('UPDATE ' . t('posts') . ' SET deleted_at = NOW(), deleted_by = ? WHERE id = ? AND deleted_at IS NULL', [$user['id'], $p['id']]);
+    if ($b = board_by_id($p['board_id'])) files_rearea_board($b, $p['id']); // 휴지통 글의 사진은 바로 열리지 않게
 }
 
 function post_restore(array $p): void
 {
     q('UPDATE ' . t('posts') . ' SET deleted_at = NULL, deleted_by = NULL WHERE id = ?', [$p['id']]);
+    if ($b = board_by_id($p['board_id'])) files_rearea_board($b, $p['id']);
+}
+
+/**
+ * 아무것도 쓰지 않은 새 글인가: 한 번도 게시한 적 없는 임시 저장 글이고, 제목·본문 글자·본문 사진·영상·파일이 모두 없다.
+ * 편집기는 빈 글도 <p></p> 로 보내므로 태그를 빼고 본다.
+ */
+function post_is_blank(array $p): bool
+{
+    $body = (string)$p['body'];
+    return $p['deleted_at'] === null && $p['status'] === 'draft' && $p['published_at'] === null && trim((string)$p['title']) === ''
+        && trim(rb_plain_text($body)) === '' && !preg_match('/<(img|iframe|video)\b/i', $body)
+        && (string)($p['video_id'] ?? '') === '' && !val('SELECT 1 FROM ' . t('files') . ' WHERE post_id = ? LIMIT 1', [$p['id']]);
 }
 
 /** 완전히 지운다 (파일 포함). 표의 기록은 한 번에(중간에 실패하면 모두 되돌림), 파일은 그 뒤에 지운다. */
@@ -274,8 +289,9 @@ function trash_purge(bool $force = false): int
     rb_meta_set('last_purge', $today);
     $days = (int)setting('trash_days');
     $old = rows('SELECT * FROM ' . t('posts') . ' WHERE ' . ($force ? 'deleted_at IS NOT NULL' : "deleted_at < NOW() - INTERVAL $days DAY"));
-    $empty = rows('SELECT p.* FROM ' . t('posts') . " p WHERE p.status = 'draft' AND p.deleted_at IS NULL AND p.title = '' AND p.body = '' AND p.updated_at < NOW() - INTERVAL 1 DAY
-        AND NOT EXISTS (SELECT 1 FROM " . t('files') . ' f WHERE f.post_id = p.id)');
+    // 하루 넘게 손대지 않은 빈 새 글 (나올 때 지우지 못한 것: 창이 갑자기 닫힌 경우 등)
+    $empty = array_values(array_filter(array_map(post_decode(...), rows('SELECT p.* FROM ' . t('posts') . " p WHERE p.status = 'draft' AND p.deleted_at IS NULL
+        AND p.published_at IS NULL AND p.title = '' AND p.updated_at < NOW() - INTERVAL 1 DAY LIMIT 500")), post_is_blank(...)));
     foreach ([...$old, ...$empty] as $p) post_destroy(post_decode($p));
     return count($old) + count($empty);
 }

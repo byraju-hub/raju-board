@@ -3,7 +3,7 @@
 	import './app.css';
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
-	import { FileText, LayoutList, Settings, ExternalLink, LogOut, CircleUserRound, TriangleAlert, HardDrive, History } from '@lucide/svelte';
+	import { FileText, LayoutList, Settings, ExternalLink, LogOut, CircleUserRound, TriangleAlert, HardDrive, History, Download } from '@lucide/svelte';
 	import { size } from '#lib/fmt.ts';
 	import { api } from '#lib/api.svelte.ts';
 	import { embed, startEmbed, view, onView } from '#lib/embed.ts';
@@ -64,6 +64,12 @@
 		<p class="space {api.info.storage.level}">
 			<TriangleAlert />저장 공간을 {Math.round((api.info.storage.used / api.info.storage.quota) * 100)}% 썼습니다 ({size(api.info.storage.used)} / {size(api.info.storage.quota)}).
 			<a href={href('/storage')}>정리하기</a>
+		</p>
+	{/if}
+	{#if !embed && api.isAdmin && api.info?.update}
+		<p class="space update">
+			<Download />새 버전 {api.info.update.version}이 나왔습니다 (지금 {api.info.version}).
+			<a href={api.info.update.url} target="_blank" rel="noopener">바뀐 점과 내려받기</a>
 		</p>
 	{/if}
 	{#if api.me.is_demo}
@@ -199,6 +205,10 @@
 		font-size: 14px;
 		background: var(--warn-bg);
 		color: var(--warn-ink);
+	}
+	.space.update {
+		background: var(--info-bg);
+		color: var(--info-ink);
 	}
 	.space.full {
 		background: var(--err-bg);

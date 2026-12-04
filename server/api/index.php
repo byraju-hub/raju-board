@@ -67,7 +67,9 @@ try {
             'kinds' => RB_BOARD_KINDS, 'read_levels' => RB_READ_LEVELS, 'comment_levels' => RB_COMMENT_LEVELS,
             'upload_limit' => upload_limit(), 'file_exts' => setting('file_exts'),
             // 관리자에게만: 저장 공간이 80% 넘으면 화면 위에 알린다
-            'storage' => $u && $u['is_admin'] ? ['used' => storage_used(), 'quota' => (int)setting('quota_mb') << 20, 'level' => storage_level(storage_used(), (int)setting('quota_mb') << 20)] : null,
+            'storage' => $u && $u['is_admin'] ? ['used' => $used = storage_used(), 'quota' => (int)setting('quota_mb') << 20, 'level' => storage_level($used, (int)setting('quota_mb') << 20)] : null,
+            // 관리자에게만: GitHub 에 새 버전이 나왔으면 알린다 (하루 한 번 확인)
+            'update' => $u && $u['is_admin'] ? rb_update_available() : null,
         ]);
     }
 
@@ -106,7 +108,10 @@ try {
         $b = need_board((int)$m['id']);
         if ($method === 'GET') {
             if (board_role($b, $me) === null) json_fail('forbidden', '권한이 없습니다.', 403);
-            json_out(board_public($b, $me) + ['post_count' => (int)val('SELECT COUNT(*) FROM ' . t('posts') . ' WHERE board_id = ?', [$b['id']])]);
+            json_out(board_public($b, $me) + [
+                'post_count' => (int)val('SELECT COUNT(*) FROM ' . t('posts') . ' WHERE board_id = ? AND deleted_at IS NULL', [$b['id']]),
+                'post_total' => (int)val('SELECT COUNT(*) FROM ' . t('posts') . ' WHERE board_id = ?', [$b['id']]), // 휴지통 포함: 종류 바꾸기·지우기 판단용
+            ]);
         }
         api_admin();
         if ($method === 'PUT') {
@@ -223,9 +228,7 @@ try {
     // 아무것도 쓰지 않고 나온 새 글(빈 임시 저장 글)은 지운다: 제목·본문·영상·사진·첨부가 모두 비어 있고 한 번도 게시한 적이 없을 때만
     if ($m = match_route('/posts/{id}/discard-empty', $route) and $method === 'POST') {
         [$p, $b] = need_post((int)$m['id'], $me, true);
-        $blank = $p['deleted_at'] === null && $p['status'] === 'draft' && $p['published_at'] === null && trim((string)$p['title']) === ''
-            && trim(rb_plain_text((string)$p['body'])) === '' && !preg_match('/<(img|iframe|video)\b/i', (string)$p['body'])
-            && (string)($p['video_id'] ?? '') === '' && !files_of_post($p['id']);
+        $blank = post_is_blank($p);
         if ($blank) post_destroy($p);
         json_out(['discarded' => $blank]);
     }

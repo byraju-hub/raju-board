@@ -1,5 +1,5 @@
 <?php
-// raju-board 자동 시험. 내 컴퓨터에서만 쓴다.
+// raju-board 자동 시험. 내 컴퓨터와 GitHub Actions(.github/workflows/test.yml)에서 돌린다.
 //   php tests/run.php
 // 하는 일: 시험용 DB(rbtest)를 새로 만들고, raju-auth(옆 폴더의 저장소, 또는 RAJU_AUTH_DIR)와 raju-board 를
 // tests/env/www 의 /auth, /board 에 복사해 각 설치 화면으로 설치한 뒤, 입장권부터 권한·글·사진·첨부·휴지통까지 확인한다.
@@ -190,7 +190,8 @@ ok(str_contains($r['body'], 'raju-auth 를 찾지 못했습니다'), 'raju-auth 
 // raju-auth 설치 (그 저장소의 설치 화면으로)
 $ai = new Browser('auth-installer');
 $ai->get('/auth/install/');
-$ai->submit('/auth/install/', '/auth/install/', ['act' => 'check']);
+// raju-auth 새 버전은 설치 확인 코드(data/install-code.txt)를 묻는다. 예전 버전은 이 값을 무시한다.
+$ai->submit('/auth/install/', '/auth/install/', ['act' => 'check', 'code' => trim((string)@file_get_contents("$WWW/auth/data/install-code.txt"))]);
 $ai->submit('/auth/install/', '/auth/install/', ['act' => 'db', 'host' => "{$db['host']}:{$db['port']}", 'name' => $DBNAME, 'user' => $db['user'], 'pass' => $db['pass'], 'prefix' => 'au_']);
 $r = $ai->submit('/auth/install/', '/auth/install/', ['act' => 'install', 'site' => '시험교회', 'aname' => '관리자', 'login' => 'admin', 'pw' => 'admin-pass-1', 'pw2' => 'admin-pass-1']);
 ok(str_contains($r['body'], '설치가 끝났습니다'), 'raju-auth 설치', $r['body']);
@@ -337,7 +338,7 @@ $im = imagecreatetruecolor(3000, 2000);
 imagefill($im, 0, 0, imagecolorallocate($im, 40, 120, 90));
 imagejpeg($im, $img, 90);
 imagedestroy($im);
-[$s, $j] = $W->api('POST', '/posts', ['board_id' => $gallery, 'title' => '성탄 사진']);
+[$s, $j] = $W->api('POST', '/posts', ['board_id' => $gallery, 'title' => '성탄 사진', 'status' => 'published']);
 $g1 = $j['data']['id'];
 [$s, $j] = $W->upload($g1, $img, 'image', '성탄 1.jpg');
 ok($s === 200 && $j['data']['width'] === 1920 && $j['data']['height'] === 1280 && str_ends_with($j['data']['name'], '.webp'), '사진을 WebP 보기용 1920px 로 줄임', err([$s, $j]));
@@ -363,6 +364,21 @@ $r = $anon->get($f2['inline']);
 ok($f2['inline'] === '/board/file/' . $f2['id'] && $r['status'] === 302 && $r['location'] === $f2['url'], '본문용 주소(file/{번호})는 공개 사진이면 attach 주소로 넘김', $r['status'] . ' ' . $r['location']);
 [$s, $j] = $W->api('PUT', "/posts/$g1", ['body' => '<p>사진</p><img src="' . $f2['inline'] . '" alt="">']);
 ok($s === 200 && str_contains($j['data']['body'], 'src="' . $f2['inline'] . '"'), '본문에 넣은 사진 주소는 정리 뒤에도 남음', err([$s, $j]));
+ok(str_contains($anon->get("/board/gallery/$g1")['body'], 'src="' . $f2['url'] . '"'), '글 보기에서는 본문의 공개 사진을 바로 열리는 주소로 바꿔 보냄 (사진마다 PHP 를 거치지 않음)');
+// 임시 저장 글의 사진은 prv (주소를 알아도 열리지 않음), 게시하면 pub, 휴지통으로 옮기면 다시 prv
+[$s, $j] = $W->api('POST', '/posts', ['board_id' => $gallery, 'title' => '게시 전 사진']);
+$dg = $j['data']['id'];
+[$s, $j] = $W->upload($dg, $img, 'image', '게시 전.jpg');
+$df = $j['data'];
+ok(str_starts_with($df['url'], '/board/file/') && $anon->get($df['url'])['status'] !== 200, '공개 게시판이라도 임시 저장 글의 사진은 바로 열리지 않음 (prv)', $df['url']);
+$W->api('PUT', "/posts/$dg", ['status' => 'published']);
+ok(one('SELECT area FROM rb_files WHERE id = ?', [$df['id']]) === 'pub' && $anon->get($df['inline'])['status'] === 302, '게시하면 pub 으로 옮겨 바로 열림');
+$pubPath = "$WWW/attach/pub/" . one('SELECT path FROM rb_files WHERE id = ?', [$df['id']]);
+$W->api('DELETE', "/posts/$dg");
+ok(one('SELECT area FROM rb_files WHERE id = ?', [$df['id']]) === 'prv' && !is_file($pubPath), '휴지통으로 옮기면 다시 prv (예전 주소로 열리지 않음)');
+$W->api('POST', "/posts/$dg/restore");
+ok(one('SELECT area FROM rb_files WHERE id = ?', [$df['id']]) === 'pub', '되살리면 지우기 전 상태(게시)로 돌아가 다시 pub');
+$W->api('DELETE', "/posts/$dg");
 
 // 비공개 갤러리: prv 에 저장, file/{번호} 로 권한 확인
 [$s, $j] = $A->api('POST', '/posts', ['board_id' => $privBoard, 'title' => '교역자 수련회']);
@@ -443,7 +459,7 @@ section('6. 휴지통');
 [$s, $j] = $W->api('DELETE', "/posts/$p1");
 ok($s === 200 && $anon->get("/board/notice/$p1")['status'] === 404, '지운 글은 방문자에게 안 보임');
 [$s, $j] = $W->api('GET', '/posts?status=trash');
-ok($s === 200 && $j['data']['total'] === 1, '휴지통 목록', err([$s, $j]));
+ok($s === 200 && in_array($p1, array_column($j['data']['items'], 'id'), true), '휴지통 목록', err([$s, $j]));
 [$s, $j] = $W->api('POST', "/posts/$p1/destroy");
 ok($s === 403, '작성자는 완전히 지울 수 없음 (편집자 이상)');
 [$s, $j] = $W->api('POST', "/posts/$p1/restore");
@@ -457,11 +473,16 @@ ok(!one('SELECT 1 FROM rb_posts WHERE id = ?', [$d1]) && !is_file($path), '휴�
 
 // ---------- 7. 사이트에서 쓰기 ----------
 section('7. 사이트 화면에서 쓰기 (embed.php, 사이트 틀)');
-file_put_contents("$WWW/site-latest.php", '<?php require __DIR__ . "/board/embed.php"; function e($s) { return "site-e"; } header("Content-Type: application/json");
-echo json_encode(["notice" => rb_latest("notice", 5), "photos" => rb_latest_photos("gallery", 4), "staff" => rb_latest("staff"), "boards" => rb_boards()], JSON_UNESCAPED_UNICODE);');
+// 사진 없는 새 글이 더 최근이어도 최근 사진은 개수를 채운다
+$A->api('POST', '/posts', ['board_id' => $gallery, 'title' => '사진 없는 글 1', 'status' => 'published']);
+$A->api('POST', '/posts', ['board_id' => $gallery, 'title' => '사진 없는 글 2', 'status' => 'published']);
+file_put_contents("$WWW/site-latest.php", '<?php date_default_timezone_set("UTC"); require __DIR__ . "/board/embed.php"; function e($s) { return "site-e"; } header("Content-Type: application/json");
+echo json_encode(["notice" => rb_latest("notice", 5), "photos" => rb_latest_photos("gallery", 4), "photos1" => rb_latest_photos("gallery", 1), "staff" => rb_latest("staff"), "boards" => rb_boards(), "tz" => date_default_timezone_get()], JSON_UNESCAPED_UNICODE);');
 $r = $anon->get('/site-latest.php');
 $j = json_decode($r['body'], true);
 ok(is_array($j) && count($j['notice']) === 3 && count($j['photos']) === 1 && $j['staff'] === [], 'rb_latest: 공개 게시판의 게시 글만, 비공개는 빈 배열 (사이트의 e() 함수와 겹치지 않음)', $r['body']);
+ok(is_array($j) && count($j['photos1']) === 1 && $j['photos1'][0]['thumb'] !== null, 'rb_latest_photos: 사진 없는 글이 더 최근이어도 사진 있는 글로 개수를 채움', $r['body']);
+ok(is_array($j) && $j['tz'] === 'UTC', 'embed.php 는 사이트의 시간대 설정을 바꾸지 않음', $r['body']);
 ok(is_array($j) && !in_array('staff', array_column($j['boards'], 'slug'), true), 'rb_boards: 공개 게시판만');
 file_put_contents("$WWW/theme.php", '<html><head><title><?= htmlspecialchars($rb_title) ?></title><?= $rb_head ?></head><body data-mode="<?= $rb_mode ?>"><header>SITE-HEADER <?= $rb_auth ?></header><?= $rb_content ?></body></html>');
 $cfgFile = "$WWW/board/data/config.php";
@@ -602,6 +623,13 @@ $r = (new Browser('anon-write'))->get('/board/notice/write');
 ok($r['status'] === 303 && str_contains($r['location'], '/board/login'), '로그인하지 않으면 글쓰기는 로그인으로', (string)$r['status']);
 $r = $G->get('/board/notice/write');
 ok(in_array($r['status'], [303, 403], true) && !str_contains($r['body'], 'rb-write-frame'), '역할이 없는 사람에게는 편집기를 열어 주지 않음', (string)$r['status']);
+// 비밀번호 확인(보안 수준 2)이 풀렸으면 글쓰기 화면이 먼저 확인 화면으로 보낸다 (편집기 안에서 알게 되면 화면이 끝없이 다시 열림)
+pdo()->exec("UPDATE au_sessions SET reauth_at = NOW() - INTERVAL 9 HOUR WHERE account_id = $writerId");
+$r = $W->get('/board/notice/write');
+ok($r['status'] === 303 && str_contains($r['location'], '/auth/') && str_contains($r['location'], 'level=2') && str_contains(rawurldecode($r['location']), '/board/notice/write') && !str_contains($r['body'], 'rb-write-frame'),
+    '비밀번호 확인이 풀렸으면 글쓰기는 확인 화면으로 보내고, 확인한 뒤 글쓰기로 돌아오게 함', $r['status'] . ' ' . $r['location']);
+pdo()->exec("UPDATE au_sessions SET reauth_at = NOW(), l2_active_at = NOW() WHERE account_id = $writerId");
+ok($W->get('/board/notice/write')['status'] === 200, '확인한 뒤에는 글쓰기 화면이 열림');
 // 아무것도 쓰지 않고 나온 새 글은 지움 (내용이 있으면 그대로)
 [$s, $j] = $W->api('POST', '/posts', ['board_id' => $notice]);
 $e1 = $j['data']['id'];
@@ -626,6 +654,21 @@ ok($s === 422 && str_contains($j['error']['message'] ?? '', 'HEIC'), '아이폰 
 $W->api('DELETE', "/posts/$u1");
 [$s, $j] = $W->upload($u1, $img, 'image', 'late.jpg');
 ok($s === 422 && str_contains($j['error']['message'] ?? '', '휴지통'), '휴지통의 글에는 파일을 올릴 수 없음', err([$s, $j]));
+[$s, $j] = $A->api('GET', "/boards/$gallery");
+ok($s === 200 && $j['data']['post_total'] > $j['data']['post_count'] && $j['data']['post_count'] === (int)one("SELECT COUNT(*) FROM rb_posts WHERE board_id = $gallery AND deleted_at IS NULL"),
+    '게시판 글 수는 휴지통을 빼고 세고, 휴지통 포함 수는 따로 (종류 바꾸기·지우기 판단)', err([$s, $j]));
+// 다른 사이트의 사진: 기본은 허용(그 사이트에 어디서 왔는지 알리지 않음), 설정에서 끄면 뺌
+[$s, $j] = $A->api('PUT', "/posts/$c1", ['body' => '<p><img src="https://example.com/a.jpg"></p>']);
+ok($s === 200 && str_contains($j['data']['body'], 'src="https://example.com/a.jpg"') && str_contains($j['data']['body'], 'referrerpolicy="no-referrer"'), '다른 사이트 사진은 기본으로 허용하되 referrer 를 보내지 않음', err([$s, $j]));
+$A->api('PUT', '/settings', ['external_images' => false]);
+[$s, $j] = $A->api('PUT', "/posts/$c1", ['body' => '<p><img src="https://example.com/a.jpg"><img src="/board/file/1"></p>']);
+ok($s === 200 && !str_contains($j['data']['body'], 'example.com') && str_contains($j['data']['body'], '/board/file/1') && count($j['data']['warnings'] ?? []) === 1, '설정에서 끄면 다른 사이트 사진은 빼고 알림 (이 사이트 사진은 남음)', err([$s, $j]));
+$A->api('PUT', '/settings', ['external_images' => true]);
+// 다른 사이트에서 보낸 요청: 주소가 같아도 포트가 다르면 막음
+$r = $A->req('GET', '/board/api/me', null, ['Origin: http://127.0.0.1:1']);
+ok($r['status'] === 403, '포트가 다른 곳에서 보낸 요청은 막음', (string)$r['status']);
+$r = $A->req('GET', '/board/api/me', null, ['Origin: ' . $BASE]);
+ok($r['status'] === 200, '같은 주소·포트에서 보낸 요청은 받음', (string)$r['status']);
 // 찾기: 본문 뒤쪽 글자까지
 $long = str_repeat('가나다라마바사 ', 60) . '유일한낱말';
 [$s, $j] = $A->api('POST', '/posts', ['board_id' => $notice, 'title' => '긴 본문', 'body' => "<p>$long</p>", 'status' => 'published']);
@@ -634,6 +677,12 @@ ok(str_contains($anon->get('/board/notice?q=' . rawurlencode('유일한낱말'))
 // 글 수: 고정 글 포함
 $visible = (int)one("SELECT COUNT(*) FROM rb_posts WHERE board_id = ? AND status = 'published' AND deleted_at IS NULL AND published_at <= NOW()", [$notice]);
 ok(str_contains($anon->get('/board/notice')['body'], "글 $visible" . '개'), '목록 위의 글 수는 고정 글을 포함한 전체 수', (string)$visible);
+// 사이트맵과 RSS: 공개 게시판의 게시한 글만
+$r = $anon->get('/board/sitemap.xml');
+ok($r['status'] === 200 && str_contains($r['type'], 'xml') && str_contains($r['body'], "/board/notice/$long1</loc>") && !str_contains($r['body'], '/board/staff'), '사이트맵: 공개 게시판과 글 주소 (비공개 게시판은 뺌)', substr($r['body'], 0, 400));
+$r = $anon->get('/board/notice/feed');
+ok($r['status'] === 200 && str_contains($r['type'], 'rss') && str_contains($r['body'], '<rss') && str_contains($r['body'], '긴 본문') && simplexml_load_string($r['body']) !== false, 'RSS: 공개 게시판의 최근 글 (올바른 XML)', substr($r['body'], 0, 400));
+ok($anon->get('/board/staff/feed')['status'] === 404 && str_contains($anon->get('/board/notice')['body'], 'application/rss+xml'), 'RSS: 비공개 게시판은 없음, 공개 게시판 목록 머리에 구독 주소');
 // 조회수: 로봇은 세지 않고, 로그인하지 않은 방문자는 하루에 한 번
 $v0 = (int)one('SELECT views FROM rb_posts WHERE id = ?', [$long1]);
 $anon->req('GET', "/board/notice/$long1", null, ['User-Agent: Mozilla/5.0 (compatible; Googlebot/2.1)']);
@@ -675,6 +724,24 @@ pdo()->exec("UPDATE rb_posts SET deleted_at = NOW() - INTERVAL 40 DAY WHERE id =
 pdo()->exec("DELETE FROM rb_meta WHERE k = 'last_purge'");
 $anon->get('/board/notice');
 ok(!one('SELECT 1 FROM rb_posts WHERE id = ?', [$oldTrash]), '휴지통 기한 정리는 방문자 화면을 연 뒤에도 돔 (관리자가 오지 않아도)');
+// 편집기가 남긴 빈 줄(<p></p>)만 있는 새 글도 하루 뒤 정리
+[$s, $j] = $W->api('POST', '/posts', ['board_id' => $notice]);
+$e3 = $j['data']['id'];
+$W->api('PUT', "/posts/$e3", ['body' => '<p></p><p>&nbsp;</p>']);
+pdo()->exec("UPDATE rb_posts SET updated_at = NOW() - INTERVAL 2 DAY WHERE id IN ($e3, $e2)");
+pdo()->exec("DELETE FROM rb_meta WHERE k = 'last_purge'");
+$anon->get('/board/notice');
+ok(!one('SELECT 1 FROM rb_posts WHERE id = ?', [$e3]) && one('SELECT 1 FROM rb_posts WHERE id = ?', [$e2]), '빈 줄만 있는 빈 새 글은 하루 뒤 지우고, 제목이 있는 글은 남김');
+// 새 버전 알림: 관리자에게만 (GitHub 에서 받은 최신 버전이 지금보다 높을 때)
+$today = (new DateTime('now', new DateTimeZone('Asia/Seoul')))->format('Y-m-d');
+pdo()->prepare("REPLACE INTO rb_meta (k, v) VALUES ('update_check', ?)")->execute([json_encode(['day' => $today, 'latest' => '9.9.9', 'url' => 'https://github.com/byraju-hub/raju-board/releases/tag/v9.9.9'])]);
+[$s, $j] = $A->api('GET', '/me');
+ok(($j['data']['update']['version'] ?? '') === '9.9.9', '새 버전이 나왔으면 관리자 화면에 알림', err([$s, $j]));
+[$s, $j] = $W->api('GET', '/me');
+ok(array_key_exists('update', $j['data'] ?? []) && $j['data']['update'] === null, '관리자가 아니면 알리지 않음', err([$s, $j]));
+pdo()->prepare("REPLACE INTO rb_meta (k, v) VALUES ('update_check', ?)")->execute([json_encode(['day' => $today, 'latest' => '0.0.1', 'url' => 'https://github.com/x'])]);
+[$s, $j] = $A->api('GET', '/me');
+ok(array_key_exists('update', $j['data'] ?? []) && $j['data']['update'] === null, '지금 버전보다 낮거나 같으면 알리지 않음', err([$s, $j]));
 
 section('9. 로그아웃과 정지');
 $r = $W->get('/board/notice');

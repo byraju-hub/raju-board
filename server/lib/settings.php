@@ -15,6 +15,7 @@ const RB_DEFAULT_SETTINGS = [
     'image_thumb' => 480,            // 목록용 사진의 긴 변
     'image_quality' => 82,           // WebP 품질
     'trash_days' => 30,              // 휴지통 보관 일수
+    'external_images' => true,       // 본문에 다른 사이트의 사진 주소(https)를 넣어도 되는가. 끄면 이 사이트에 올린 사진만 남는다
     'file_exts' => ['pdf', 'hwp', 'hwpx', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'txt', 'zip', 'jpg', 'jpeg', 'png', 'gif', 'webp', 'mp3', 'm4a', 'mp4'],
 ];
 
@@ -66,6 +67,7 @@ function settings_update(array $in): ?string
         if ($v < $min || $v > $max) return "$k 값은 $min ~ $max 사이여야 합니다.";
         $set[$k] = $v;
     }
+    if (array_key_exists('external_images', $in)) $set['external_images'] = !empty($in['external_images']);
     if (array_key_exists('file_exts', $in)) {
         $list = is_array($in['file_exts']) ? $in['file_exts'] : preg_split('/[\s,]+/', (string)$in['file_exts']);
         $exts = [];
@@ -91,6 +93,37 @@ function rb_meta(string $k): mixed
 function rb_meta_set(string $k, mixed $v): void
 {
     q('INSERT INTO ' . t('meta') . ' (k, v) VALUES (?, ?) ON DUPLICATE KEY UPDATE v = VALUES(v)', [$k, json_encode($v, JSON_UNESCAPED_UNICODE)]);
+}
+
+/**
+ * 새 버전 알림 (관리자 화면): GitHub 의 최신 Release 를 하루에 한 번만 물어보고 rb_meta 에 기억한다.
+ * 이 사이트의 정보는 아무것도 보내지 않는다. 받지 못하면 조용히 넘어간다.
+ * @return array{version: string, url: string}|null 지금보다 새 버전이 있으면
+ */
+function rb_update_available(): ?array
+{
+    $c = rb_meta('update_check');
+    $c = is_array($c) ? $c : [];
+    $today = date('Y-m-d');
+    if (($c['day'] ?? '') !== $today) {
+        $c['day'] = $today;
+        rb_meta_set('update_check', $c); // 받지 못해도 오늘은 다시 묻지 않는다
+        if (function_exists('curl_init') && !getenv('RB_OFFLINE')) {
+            $ch = curl_init('https://api.github.com/repos/byraju-hub/raju-board/releases/latest');
+            curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 4, CURLOPT_CONNECTTIMEOUT => 3, CURLOPT_FOLLOWLOCATION => false,
+                CURLOPT_PROTOCOLS => CURLPROTO_HTTPS, CURLOPT_HTTPHEADER => ['Accept: application/vnd.github+json', 'User-Agent: raju-board']]);
+            $res = curl_exec($ch);
+            $j = is_string($res) && (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE) === 200 ? json_decode($res, true) : null;
+            $tag = is_array($j) && is_string($j['tag_name'] ?? null) ? ltrim($j['tag_name'], 'vV') : '';
+            if (preg_match('/^\d+\.\d+\.\d+$/', $tag) && is_string($j['html_url'] ?? null) && str_starts_with($j['html_url'], 'https://github.com/')) {
+                $c['latest'] = $tag;
+                $c['url'] = $j['html_url'];
+                rb_meta_set('update_check', $c);
+            }
+        }
+    }
+    $v = (string)($c['latest'] ?? '');
+    return $v !== '' && version_compare($v, RB_VERSION, '>') ? ['version' => $v, 'url' => (string)$c['url']] : null;
 }
 
 const RB_DEFAULT_ACCENT = '#2f4a8a'; // raju-auth 와 같은 기본 색

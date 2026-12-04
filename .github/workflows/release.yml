@@ -1,0 +1,48 @@
+# Release 파일 만들기: v0.2.0 처럼 버전 태그를 올리면 관리 화면을 빌드하고 server/ 를 묶어 Release 에 붙인다.
+# 사이트에 올릴 때는 zip 안의 board 폴더 내용을 사이트의 /board 에 덮어쓰고(data/ 는 남김), /board/install/ 을 한 번 연다.
+# 태그의 버전은 server/lib/bootstrap.php 의 RB_VERSION 과 같아야 한다 (다르면 멈춘다).
+name: Release 파일
+
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 버전 확인
+        run: |
+          VER="${GITHUB_REF_NAME#v}"
+          grep -q "const RB_VERSION = '$VER';" server/lib/bootstrap.php || { echo "태그 $GITHUB_REF_NAME 와 RB_VERSION 이 다릅니다"; exit 1; }
+          echo "VER=$VER" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: admin/package-lock.json
+
+      - name: 관리 화면 빌드
+        working-directory: admin
+        run: |
+          npm ci
+          npm run build
+
+      - name: 묶기 (설치하면 생기는 data/ 의 내용은 넣지 않음)
+        run: |
+          mkdir -p dist/board
+          cp -r server/. dist/board/
+          find dist/board/data -mindepth 1 ! -name .htaccess -delete
+          cp README.md LICENSE dist/board/
+          cd dist && zip -qr "raju-board-$VER.zip" board
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: dist/raju-board-${{ env.VER }}.zip
+          generate_release_notes: true

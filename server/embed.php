@@ -12,6 +12,7 @@ declare(strict_types=1);
 // raju-board 의 내부 함수는 모두 RajuBoard 이름공간에 있어서 사이트의 함수 이름과 겹치지 않는다. 여기의 세 함수만 전역이다.
 
 namespace {
+    if (!defined('RajuBoard\RB_EMBED')) define('RajuBoard\RB_EMBED', true); // 사이트의 시간대·글자 설정을 건드리지 않게
     require_once __DIR__ . '/lib/bootstrap.php';
 
     /**
@@ -23,10 +24,10 @@ namespace {
         return \RajuBoard\embed_latest($slug, $limit, $pinnedFirst);
     }
 
-    /** 최근 사진 (대표 사진이나 영상 썸네일이 있는 글만) */
+    /** 최근 사진 (대표 사진이나 영상 썸네일이 있는 글만, $limit 개까지 채운다) */
     function rb_latest_photos(string $slug, int $limit = 8): array
     {
-        return array_values(array_filter(rb_latest($slug, $limit), fn($p) => $p['thumb'] !== null));
+        return \RajuBoard\embed_latest($slug, $limit, false, true);
     }
 
     /** 공개 게시판의 이름과 주소 (사이트 메뉴를 만들 때) */
@@ -39,31 +40,50 @@ namespace {
 namespace RajuBoard {
     use Throwable;
 
-    function embed_latest(string $slug, int $limit, bool $pinnedFirst): array
+    /** 사이트의 시간대를 잠시 서울로 두고 부른다 (게시 시각·고정 기한 비교가 DB 와 맞도록), 끝나면 되돌린다 */
+    function embed_seoul(callable $fn): mixed
+    {
+        $tz = date_default_timezone_get();
+        date_default_timezone_set('Asia/Seoul');
+        try {
+            return $fn();
+        } finally {
+            date_default_timezone_set($tz);
+        }
+    }
+
+    function embed_latest(string $slug, int $limit, bool $pinnedFirst, bool $photosOnly = false): array
     {
         try {
-            if (!rb_installed()) return [];
-            $b = board_by_slug($slug);
-            if (!$b || !board_is_public($b)) return [];
-            $limit = max(1, min(50, $limit));
-            $order = ($pinnedFirst ? RB_POST_PINNED . ' DESC, ' : '') . 'p.published_at DESC, p.id DESC';
-            $ps = array_map(post_decode(...), rows('SELECT p.* FROM ' . t('posts') . ' p WHERE p.board_id = ? AND ' . RB_POST_VISIBLE . " ORDER BY $order LIMIT $limit", [$b['id']]));
-            $covers = files_by_ids(array_filter(array_column($ps, 'cover_file_id')));
-            return array_map(fn($p) => [
-                'id' => $p['id'], 'title' => $p['title'], 'url' => rb_url($b['slug'] . '/' . $p['id']), 'date' => (string)$p['published_at'],
-                'excerpt' => $p['excerpt'], 'author' => $p['author_name'], 'pinned' => post_pinned($p),
-                'thumb' => $p['video_id'] ? youtube_thumb($p['video_id']) : (isset($covers[$p['cover_file_id']]) ? file_url($covers[$p['cover_file_id']], 'thumb') : null),
-            ], $ps);
+            return embed_seoul(fn() => embed_latest_rows($slug, $limit, $pinnedFirst, $photosOnly));
         } catch (Throwable $e) {
             error_log('[raju-board] embed: ' . $e->getMessage());
             return [];
         }
     }
 
+    function embed_latest_rows(string $slug, int $limit, bool $pinnedFirst, bool $photosOnly): array
+    {
+        if (!rb_installed()) return [];
+        $b = board_by_slug($slug);
+        if (!$b || !board_is_public($b)) return [];
+        $limit = max(1, min(50, $limit));
+        $order = ($pinnedFirst ? RB_POST_PINNED . ' DESC, ' : '') . 'p.published_at DESC, p.id DESC';
+        // 사진만: 대표 사진(지워지지 않은 것)이나 영상이 있는 글만 골라 $limit 개를 채운다
+        $photo = $photosOnly ? ' AND (p.video_id IS NOT NULL OR EXISTS (SELECT 1 FROM ' . t('files') . ' f WHERE f.id = p.cover_file_id AND f.deleted_at IS NULL))' : '';
+        $ps = array_map(post_decode(...), rows('SELECT p.* FROM ' . t('posts') . ' p WHERE p.board_id = ? AND ' . RB_POST_VISIBLE . $photo . " ORDER BY $order LIMIT $limit", [$b['id']]));
+        $covers = files_by_ids(array_filter(array_column($ps, 'cover_file_id')));
+        return array_map(fn($p) => [
+            'id' => $p['id'], 'title' => $p['title'], 'url' => rb_url($b['slug'] . '/' . $p['id']), 'date' => (string)$p['published_at'],
+            'excerpt' => $p['excerpt'], 'author' => $p['author_name'], 'pinned' => post_pinned($p),
+            'thumb' => $p['video_id'] ? youtube_thumb($p['video_id']) : (isset($covers[$p['cover_file_id']]) ? file_url($covers[$p['cover_file_id']], 'thumb') : null),
+        ], $ps);
+    }
+
     function embed_boards(): array
     {
         try {
-            if (!rb_installed()) return [];
+        if (!rb_installed()) return [];
             return array_map(fn($b) => ['slug' => $b['slug'], 'name' => $b['name'], 'kind' => $b['kind'], 'url' => rb_url($b['slug'])],
                 array_values(array_filter(boards_all(true), board_is_public(...))));
         } catch (Throwable) {

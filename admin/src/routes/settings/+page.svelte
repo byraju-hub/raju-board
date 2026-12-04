@@ -63,6 +63,7 @@
 				image_thumb: Number(s.image_thumb),
 				image_quality: Number(s.image_quality),
 				trash_days: Number(s.trash_days),
+				external_images: !!s.external_images,
 				file_exts: exts
 			});
 			s = r;
@@ -172,6 +173,11 @@
 		<section class="panel">
 			<h2><Image />사진</h2>
 			<p class="muted small">올린 사진은 WebP 두 장(보기용·목록용)으로 줄여 저장하고 원본은 남기지 않습니다. 바꾼 값은 앞으로 올리는 사진부터 적용됩니다.</p>
+			<label class="check ext">
+				<input type="checkbox" bind:checked={s.external_images} />
+				본문에 다른 사이트의 사진 주소도 넣을 수 있게 하기
+			</label>
+			<span class="hint ext-hint">끄면 이 게시판에 올린 사진만 본문에 남습니다. 다른 사이트의 사진은 그 사이트가 지우거나 바꾸면 글에서도 사라지거나 바뀝니다. 끈 뒤에 저장하는 글부터 적용됩니다.</span>
 			<div class="grid3">
 				<label class="field last">
 					<span>보기용 긴 변 (px)</span>
@@ -196,6 +202,9 @@
 {/if}
 
 <style>
+	.ext-hint {
+		margin: 4px 0 20px 26px;
+	}
 	.narrow input {
 		max-width: 240px;
 	}

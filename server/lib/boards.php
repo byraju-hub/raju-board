@@ -133,7 +133,6 @@ function board_save(array $in, ?array $old = null): array|string
     if (is_array($in['options'] ?? null)) {
         $opts = [];
         foreach (['show_author', 'show_views'] as $k) if (array_key_exists($k, $in['options'])) $opts[$k] = !empty($in['options'][$k]);
-        if (in_array($in['options']['list_style'] ?? null, ['list', 'card'], true)) $opts['list_style'] = $in['options']['list_style'];
         $ic = (string)($in['options']['icon'] ?? '');
         if ($ic !== '' && isset(RB_ICONS[$ic])) $opts['icon'] = $ic; // 게시판 아이콘(admin/src/lib/board-icons.json 의 이름). 없으면 종류 기본 아이콘
     }

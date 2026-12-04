@@ -27,6 +27,7 @@ export type MePayload = {
 	upload_limit: number;
 	file_exts: string[];
 	storage: { used: number; quota: number; level: StorageLevel } | null;
+	update: { version: string; url: string } | null;
 };
 
 export type Kind = 'normal' | 'gallery' | 'video' | 'files';
@@ -44,11 +45,13 @@ export type Board = {
 	per_page: number;
 	sort_order: number;
 	enabled: boolean | number;
-	options: { list_style?: string; show_author?: boolean; show_views?: boolean; icon?: string };
+	options: { show_author?: boolean; show_views?: boolean; icon?: string };
 	url: string;
 	my_role?: 'admin' | Role | null;
 	can_write?: boolean;
 	post_count?: number;
+	/** 휴지통 글까지 센 수 (종류 바꾸기·지우기 판단) */
+	post_total?: number;
 };
 
 export type PostState = 'published' | 'scheduled' | 'draft' | 'trash';
@@ -136,6 +139,7 @@ export type Settings = {
 	image_thumb: number;
 	image_quality: number;
 	trash_days: number;
+	external_images: boolean;
 	file_exts: string[];
 	upload_limit: number;
 };

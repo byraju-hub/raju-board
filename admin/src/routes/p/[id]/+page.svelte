@@ -227,10 +227,14 @@
 	onDestroy(() => clearTimeout(timer));
 
 	// 아무것도 쓰지 않고 나오면 빈 임시 저장 글은 지운다 (화면을 옮길 때, 창을 닫거나 사이트로 돌아갈 때)
+	/** 아무것도 쓰지 않았는가: 제목·본문 글자·본문 사진·영상·사진·첨부가 모두 없다 (편집기의 빈 줄 <p></p> 은 빈 것으로 본다) */
+	function isBlank() {
+		const text = body.replace(/<[^>]*>/g, '').replace(/&nbsp;|\s/g, '');
+		return !title.trim() && !text && !/<(img|iframe|video)\b/i.test(body) && !images.length && !files.length && !post?.video_id && !videoUrl.trim();
+	}
 	function discardIfBlank() {
 		if (!post || !isDraft || post.published_at || dirty) return;
-		const blank = !title.trim() && !body.replace(/<[^>]*>/g, '').trim() && !/<(img|iframe|video)\b/i.test(body) && !images.length && !files.length && !post.video_id && !videoUrl.trim();
-		if (blank) api.discardEmpty(post.id);
+		if (isBlank()) api.discardEmpty(post.id);
 	}
 	onDestroy(discardIfBlank);
 
@@ -310,7 +314,7 @@
 
 	async function trash() {
 		if (!post) return;
-		const empty = !title.trim() && !body && !images.length && !files.length;
+		const empty = isBlank();
 		if (!empty && !confirm('이 글을 휴지통으로 옮길까요? 휴지통에서 되살릴 수 있습니다.')) return;
 		try {
 			await api.del(`/posts/${post.id}`);
@@ -390,7 +394,7 @@
 	{#if isTrash}
 		<div class="notice warn">
 			<Trash2 />
-			<span class="grow">휴지통에 있는 글입니다. 되살리면 임시 저장 상태로 돌아가고, 그 뒤에 고칠 수 있습니다.</span>
+			<span class="grow">휴지통에 있는 글입니다. 되살리면 지우기 전 상태(게시 또는 임시 저장)로 돌아가고, 그 뒤에 고칠 수 있습니다.</span>
 			<button class="sm" onclick={restore}><RotateCcw />되살리기</button>
 		</div>
 	{:else if post.state === 'scheduled'}

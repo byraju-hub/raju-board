@@ -1,0 +1,63 @@
+# 자동 시험: main 에 올리거나 PR 을 열 때마다 관리 화면을 검사·빌드하고 tests/run.php 를 돌린다.
+# raju-auth 는 공개 저장소(byraju-hub/raju-auth)의 main 을 받아 같은 DB 에 설치한다.
+name: 시험
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      mariadb:
+        image: mariadb:10.6
+        env:
+          MARIADB_ROOT_PASSWORD: rbtest-root
+        ports: ['3307:3306']
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s --health-timeout=5s --health-retries=30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: raju-auth 받기
+        uses: actions/checkout@v4
+        with:
+          repository: byraju-hub/raju-auth
+          path: raju-auth
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_mysql, gd, mbstring, fileinfo, dom, curl, exif
+          coverage: none
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: admin/package-lock.json
+
+      - name: 관리 화면 검사와 빌드
+        working-directory: admin
+        run: |
+          npm ci
+          npm run check
+          npm run build
+
+      - name: 시험용 DB 접속 정보
+        run: printf '[client]\nuser=root\npassword=rbtest-root\nhost=127.0.0.1\nport=3307\n' > tests/env/db.cnf
+
+      - name: 자동 시험
+        env:
+          RAJU_AUTH_DIR: ${{ github.workspace }}/raju-auth
+        run: php tests/run.php
+
+      - name: 실패하면 시험 서버 기록
+        if: failure()
+        run: tail -n 200 tests/env/server.log || true

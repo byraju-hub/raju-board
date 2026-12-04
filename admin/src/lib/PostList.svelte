@@ -48,7 +48,10 @@
 		if (q.trim()) qs.set('q', q.trim());
 		try {
 			const r = await api.get<PostList>('/posts?' + qs);
-			if (my === seq) list = r;
+			if (my === seq) {
+				list = r;
+				picked = [];
+			}
 		} catch (e) {
 			if (my === seq) error = errMsg(e);
 		} finally {
@@ -80,7 +83,7 @@
 	async function restore(p: PostRow) {
 		try {
 			await api.post(`/posts/${p.id}/restore`);
-			toast.show('글을 되살렸습니다. 임시 저장 상태로 돌아갔습니다.');
+			toast.show('글을 되살렸습니다. 지우기 전 상태(게시 또는 임시 저장)로 돌아갔습니다.');
 			load();
 		} catch (e) {
 			toast.show(errMsg(e), true);
@@ -95,6 +98,45 @@
 		} catch (e) {
 			toast.show(errMsg(e), true);
 		}
+	}
+
+	// 휴지통에서 여러 글을 골라 한꺼번에 되살리기·완전히 지우기
+	let picked = $state<number[]>([]);
+	let bulkBusy = $state(false);
+	const pickedRows = $derived(list?.items.filter((p) => picked.includes(p.id)) ?? []);
+	const destroyable = $derived(pickedRows.filter((p) => isEditorOf(p.board_id)));
+	const allPicked = $derived(!!list?.items.length && picked.length === list.items.length);
+	function togglePick(id: number) {
+		picked = picked.includes(id) ? picked.filter((x) => x !== id) : [...picked, id];
+	}
+	function toggleAll() {
+		picked = allPicked ? [] : (list?.items.map((p) => p.id) ?? []);
+	}
+	/** 고른 글마다 차례로 부른다. 하나가 실패해도 나머지는 계속하고, 끝나면 몇 개를 했는지 알린다. */
+	async function bulk(rows: PostRow[], path: (p: PostRow) => string, done: string) {
+		bulkBusy = true;
+		let ok = 0;
+		let lastErr = '';
+		for (const p of rows) {
+			try {
+				await api.post(path(p));
+				ok++;
+			} catch (e) {
+				lastErr = errMsg(e);
+			}
+		}
+		bulkBusy = false;
+		toast.show(lastErr ? `${ok}개를 ${done}. ${rows.length - ok}개는 하지 못했습니다: ${lastErr}` : `${ok}개를 ${done}.`, !!lastErr);
+		load();
+	}
+	function bulkRestore() {
+		bulk(pickedRows, (p) => `/posts/${p.id}/restore`, '되살렸습니다 (지우기 전 상태로)');
+	}
+	function bulkDestroy() {
+		const n = destroyable.length;
+		const skip = pickedRows.length - n;
+		if (!confirm(`고른 글 ${n}개를 완전히 지울까요? 사진과 첨부파일도 함께 지워지고 되돌릴 수 없습니다.` + (skip ? ` (편집자가 아닌 게시판의 글 ${skip}개는 빼고 지웁니다)` : ''))) return;
+		bulk(destroyable, (p) => `/posts/${p.id}/destroy`, '완전히 지웠습니다');
 	}
 
 	// 휴지통 비우기 (관리자): 모든 게시판의 휴지통 글을 사진·첨부와 함께 한 번에
@@ -188,9 +230,18 @@
 
 	{#if status === 'trash'}
 		<div class="trash-note">
-			<p class="muted small">휴지통의 글은 설정한 날짜가 지나면 사진·첨부와 함께 저절로 지워집니다.</p>
-			{#if api.isAdmin && list && list.total > 0}
-				<button class="danger sm" onclick={emptyTrash} disabled={emptying}><Trash2 />휴지통 비우기</button>
+			{#if picked.length}
+				<p class="small"><b>{picked.length}개</b>를 골랐습니다.</p>
+				<div class="row">
+					<button class="sm" onclick={bulkRestore} disabled={bulkBusy}><RotateCcw />되살리기</button>
+					{#if destroyable.length}<button class="sm danger" onclick={bulkDestroy} disabled={bulkBusy}><Trash2 />완전히 지우기</button>{/if}
+					<button class="sm ghost" onclick={() => (picked = [])} disabled={bulkBusy}>고르기 취소</button>
+				</div>
+			{:else}
+				<p class="muted small">휴지통의 글은 설정한 날짜가 지나면 사진·첨부와 함께 저절로 지워집니다. 여러 글을 고르면 한꺼번에 되살리거나 지울 수 있습니다.</p>
+				{#if api.isAdmin && list && list.total > 0}
+					<button class="danger sm" onclick={emptyTrash} disabled={emptying}><Trash2 />휴지통 비우기</button>
+				{/if}
 			{/if}
 		</div>
 	{/if}
@@ -204,6 +255,7 @@
 			<table class="list">
 				<thead>
 					<tr>
+						{#if status === 'trash'}<th class="pick"><input type="checkbox" checked={allPicked} onchange={toggleAll} aria-label="이 쪽의 글 모두 고르기" /></th>{/if}
 						<th>제목</th>
 						{#if !board}<th class="col-board">게시판</th>{/if}
 						<th class="col-author">글쓴이</th>
@@ -214,7 +266,8 @@
 				</thead>
 				<tbody>
 					{#each list.items as p (p.id)}
-						<tr>
+						<tr class:on={picked.includes(p.id)}>
+							{#if status === 'trash'}<td class="pick"><input type="checkbox" checked={picked.includes(p.id)} onchange={() => togglePick(p.id)} aria-label="{p.title || '(제목 없음)'} 고르기" /></td>{/if}
 							<td class="title">
 								<span class="t">
 									{#if p.pinned && p.state !== 'trash'}<span class="pin" title="상단 고정"><Pin /><span class="sr">상단 고정</span></span>{/if}
@@ -379,6 +432,19 @@
 	}
 	.actions button + button {
 		margin-left: 4px;
+	}
+	.pick {
+		width: 36px;
+	}
+	.pick input {
+		width: 18px;
+		height: 18px;
+		margin: 0;
+		vertical-align: middle;
+		accent-color: var(--accent);
+	}
+	tr.on {
+		background: var(--accent-tint);
 	}
 	.dim {
 		opacity: 0.55;

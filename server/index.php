@@ -9,11 +9,14 @@ use Throwable, RajuAuthClient;
 //   /board/{게시판}          글 목록 (?page=, ?q=)
 //   /board/{게시판}/{번호}    글 보기
 //   /board/file/{번호}       비공개 사진·첨부 내려받기 (?s=thumb)
+//   /board/{게시판}/write[/{번호}]  글쓰기·고치기 (사이트 틀 안의 편집기)
+//   /board/{게시판}/feed      RSS, /board/sitemap.xml 사이트맵 (공개 게시판만)
 //   /board/login, /board/logout
 // 화면 틀은 사이트가 준 layout 파일(설정의 layout)을 쓰고, 없으면 views/layout.php.
 
 require __DIR__ . '/lib/bootstrap.php';
 require __DIR__ . '/lib/view.php';
+require __DIR__ . '/lib/feed.php';
 
 if (!rb_installed()) {
     header('Location: install/', true, 302);
@@ -79,6 +82,14 @@ try {
         file_send($f, $thumb);
     }
 
+    // 검색 엔진·구독용: 공개 게시판만 (로그인과 상관없다)
+    if ($parts === ['sitemap.xml']) rb_sitemap();
+    if (count($parts) === 2 && $parts[1] === 'feed') {
+        $fb = board_by_slug($parts[0]);
+        if (!$fb) rb_message('게시판이 없습니다', '주소를 확인해 주세요.', 404);
+        rb_feed($fb);
+    }
+
     auto_enter(); // raju-auth 에 로그인한 브라우저면 [로그인]을 누르지 않아도 들어오게
     $user = current_user();
 
@@ -103,7 +114,7 @@ try {
         $covers = files_by_ids(array_filter(array_column([...$list['pinned'], ...$list['items']], 'cover_file_id')));
         $desc = $board['description'] !== '' ? $board['description'] : $board['name'];
         rb_page($board['name'], rb_view('list', ['board' => $board, 'list' => $list, 'search' => $search, 'covers' => $covers, 'user' => $user]),
-            ['description' => $desc, 'board' => $board]);
+            ['description' => $desc, 'board' => $board, 'feed' => board_is_public($board) ? rb_url($board['slug'] . '/feed') : null]);
     }
 
     // 글쓰기·고치기: 사이트 머리글·바닥글 안에서 관리 화면의 편집기를 연다
@@ -120,6 +131,15 @@ try {
         } elseif (!can_write($board, $user)) {
             rb_message('글을 쓸 수 없습니다', '이 게시판에 글을 쓸 권한이 없습니다.', 403);
         }
+        // 편집기(관리 API)는 보안 수준 2(최근 비밀번호 확인)가 필요하다. 모자라면 여기서 먼저 확인 화면으로 보내고, 확인한 뒤 이 주소로 돌아온다.
+        // (편집기 안에서 알게 되면 바깥 화면을 다시 여는데, 이 확인이 없으면 같은 화면이 끝없이 다시 열린다)
+        $lv = auth_check(RB_ADMIN_LEVEL, (string)($_SERVER['REQUEST_URI'] ?? ''));
+        if (!$lv['ok']) {
+            if ($lv['reason'] === 'forbidden') rb_message('글을 쓸 수 없습니다', (string)$lv['message'], 403);
+            header('Cache-Control: no-store');
+            header('Location: ' . $lv['url'], true, 303);
+            exit;
+        }
         rb_page(($wp ? '글 고치기' : '글쓰기') . ' - ' . $board['name'], rb_view('write', ['board' => $board, 'post' => $wp]),
             ['board' => $board, 'noindex' => true, 'mode' => 'write']);
     }
@@ -132,7 +152,10 @@ try {
         if ($preview && !(can_edit_post($board, $p, $user) || in_array(board_role($board, $user), ['admin', 'editor'], true))) {
             rb_message('글이 없습니다', '지워졌거나 아직 게시되지 않은 글입니다.', 404);
         }
-        if (!$preview) post_count_view($p);
+        if (!$preview) {
+            post_count_view($p);
+            $p['body'] = rb_body_direct_images((string)$p['body']); // 공개 사진은 바로 열리는 주소로 (사진마다 PHP 를 거치지 않게)
+        }
         $files = files_of_post($p['id']);
         $images = array_values(array_filter($files, fn($f) => $f['kind'] === 'image'));
         $attach = array_values(array_filter($files, fn($f) => $f['kind'] === 'file'));

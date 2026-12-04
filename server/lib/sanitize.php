@@ -97,7 +97,19 @@ function rb_sanitize_attrs(DOMElement $el, string $tag): void
         $el->setAttribute('allow', 'accelerometer; encrypted-media; gyroscope; picture-in-picture');
         $el->setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
     }
-    if ($tag === 'img') $el->setAttribute('loading', 'lazy');
+    if ($tag === 'img') {
+        $el->setAttribute('loading', 'lazy');
+        // 다른 사이트의 사진: 그 사이트에 어느 글에서 왔는지 알리지 않는다
+        if (rb_is_external((string)$el->getAttribute('src'))) $el->setAttribute('referrerpolicy', 'no-referrer');
+    }
+}
+
+/** 다른 사이트 주소인가 (https://다른주소/…). 같은 사이트 경로(/…)나 이 사이트의 https 주소는 아니다. */
+function rb_is_external(string $src): bool
+{
+    if (!preg_match('#^https://([^/:?\#]+)#i', $src, $m)) return false;
+    $here = strtolower(preg_replace('/:\d+$/', '', (string)($_SERVER['HTTP_HOST'] ?? '')) ?? '');
+    return strtolower($m[1]) !== $here;
 }
 
 /** 링크 주소: http(s), mailto, tel, 같은 사이트 경로, # 만 */
@@ -114,7 +126,7 @@ function rb_safe_href(string $v): ?string
 function rb_safe_img_src(string $v): ?string
 {
     if ($v === '' || strlen($v) > 2000 || preg_match('/[\x00-\x20"\'<>\\\\]/', $v)) return null;
-    if (str_starts_with(strtolower($v), 'https://')) return $v;
+    if (str_starts_with(strtolower($v), 'https://')) return !rb_is_external($v) || setting('external_images') !== false ? $v : null; // 설정에서 끄면 다른 사이트 사진은 뺀다
     if ($v[0] === '/' && !str_starts_with($v, '//')) return $v;
     return null;
 }
