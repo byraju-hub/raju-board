@@ -3,341 +3,514 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>raju-board · 홈페이지에 붙이는 게시판과 갤러리</title>
-<meta name="description" content="공지, 사진, 설교 영상, 자료를 올리는 PHP 게시판·갤러리 모듈. 카페24 같은 일반 웹호스팅에 파일을 복사해서 설치합니다.">
-<meta property="og:title" content="raju-board">
-<meta property="og:description" content="공지, 사진, 설교 영상, 자료를 올리는 게시판. 파일만 올리면 설치됩니다.">
-<meta property="og:type" content="website">
-<meta property="og:image" content="img/v-gallery.webp">
-<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<title>raju-auth · raju-board · 교회 홈페이지를 위한 통합 로그인과 게시판</title>
+<meta name="description" content="통합 로그인 raju-auth 와 게시판·갤러리 raju-board. PHP 와 MariaDB 가 있는 웹호스팅에 파일을 올려 설치하고, 한 번 로그인으로 게시판과 다른 프로그램을 함께 씁니다.">
+<meta name="theme-color" content="#f6f6f3">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@500;600&display=swap">
 <link rel="stylesheet" href="assets/site.css">
 <style>
+  section { padding: 128px 0 0; }
+  .head { text-align: center; max-width: 720px; margin: 0 auto 56px; }
+  .head h2 { font-size: clamp(30px, 4vw, 44px); line-height: 1.3; }
+  .head p { margin-top: 16px; font-size: 18px; color: var(--ink-2); }
+
   /* ---------- 첫 화면 ---------- */
-  .hero { border-bottom: 1px solid var(--line); overflow: hidden; }
-  .hero .in { max-width: var(--page); margin: 0 auto; padding: 88px 24px 0; }
-  .hero h1 { margin: 0; max-width: 17em; font-size: clamp(34px, 5.2vw, 58px); line-height: 1.22; }
-  .hero .lead { margin: 24px 0 0; max-width: 34em; font-size: 19px; line-height: 1.75; color: var(--ink-2); }
-  .hero .acts { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 36px; }
-  .hero .meta { margin: 20px 0 0; font-size: 14px; color: var(--muted); }
-  .hero .stage { margin-top: 56px; max-height: 500px; overflow: hidden; }
-  .hero .stage .frame { border-bottom-left-radius: 0; border-bottom-right-radius: 0; border-bottom: 0; }
+  .hero { padding: 88px 0 0; text-align: center; }
+  .hero .tag { margin-bottom: 28px; }
+  .hero h1 { font-size: clamp(36px, 5.6vw, 60px); line-height: 1.22; }
+  .hero h1 span { display: block; color: var(--soft); }
+  .hero .lead { max-width: 620px; margin: 28px auto 0; font-size: 18px; color: var(--ink-2); }
+  .hero .acts { display: flex; gap: 10px; justify-content: center; margin-top: 36px; flex-wrap: wrap; }
+  .hero .facts { display: flex; gap: 8px 22px; justify-content: center; flex-wrap: wrap; margin-top: 26px; font-size: 14.5px; color: var(--muted); }
+  .hero .facts span { display: inline-flex; align-items: center; gap: 7px; }
+  .hero .facts svg.i { width: 16px; height: 16px; vertical-align: 0; }
+  .rise { opacity: 0; transform: translateY(14px); animation: rise 0.7s var(--ease-out) forwards; animation-delay: calc(var(--i, 0) * 70ms + 80ms); }
+  @keyframes rise { to { opacity: 1; transform: none; } }
 
-  /* 처음 열릴 때 한 번: 글이 차례로 올라오고, 화면이 마지막에 올라온다 */
-  @keyframes rise { from { opacity: 0; transform: translateY(14px); } }
-  @keyframes rise-big { from { opacity: 0; transform: translateY(40px); } }
-  .hero h1, .hero .lead, .hero .acts, .hero .meta { animation: rise 0.6s var(--ease-out) both; }
-  .hero .lead { animation-delay: 70ms; }
-  .hero .acts { animation-delay: 140ms; }
-  .hero .meta { animation-delay: 190ms; }
-  .hero .stage .frame { animation: rise-big 0.9s var(--ease-out) 260ms both; }
+  .stage { margin: 72px auto 0; max-width: 1060px; }
+  .stage .screen { position: relative; aspect-ratio: 16 / 10; background: #f4f5f7; }
+  .stage .screen img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: top center; opacity: 0; transition: opacity 0.22s ease; }
+  .stage .screen img.on { opacity: 1; }
+  .stage .cap { margin-top: 22px; text-align: center; font-size: 15.5px; color: var(--ink-2); min-height: 1.75em; }
+  .stage .cap b { color: var(--ink); font-weight: 600; margin-right: 6px; }
+  .thumbs { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; margin-top: 22px; }
+  .thumbs button { all: unset; cursor: pointer; display: block; border-radius: 10px; padding: 4px; transition: transform 0.16s var(--ease-out); }
+  .thumbs button:active { transform: scale(0.97); }
+  .thumbs button:focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; }
+  .thumbs .pic { display: block; aspect-ratio: 16 / 10; border-radius: 7px; overflow: hidden; background: var(--surface); box-shadow: 0 0 0 1px var(--line); opacity: 0.62; transition: opacity 0.18s ease, box-shadow 0.18s ease; }
+  .thumbs .pic img { width: 100%; height: 100%; object-fit: cover; object-position: top center; }
+  .thumbs .lab { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 8px; font-size: 13.5px; color: var(--muted); }
+  .thumbs .lab i { width: 7px; height: 7px; border-radius: 50%; flex: none; }
+  .thumbs .lab i.auth { background: var(--green); }
+  .thumbs .lab i.board { background: var(--amber); }
+  .thumbs button[aria-selected="true"] .pic { opacity: 1; box-shadow: 0 0 0 2px var(--navy); }
+  .thumbs button[aria-selected="true"] .lab { color: var(--ink); font-weight: 500; }
+  @media (hover: hover) and (pointer: fine) { .thumbs button:hover .pic { opacity: 1; } }
 
-  /* ---------- 공통 구역 ---------- */
-  section.s { border-bottom: 1px solid var(--line); }
-  section.s > .in { max-width: var(--page); margin: 0 auto; padding: 96px 24px; }
-  section.s h2 { margin: 0; font-size: clamp(26px, 3.4vw, 38px); line-height: 1.3; }
-  section.s .sub { margin: 16px 0 0; max-width: 36em; color: var(--ink-2); font-size: 18px; }
-  .alt { background: var(--paper-2); }
+  /* ---------- 두 프로그램 ---------- */
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .prod { background: var(--surface); border-radius: var(--r-l); padding: 36px 36px 32px; box-shadow: 0 0 0 1px var(--line); display: flex; flex-direction: column; }
+  .prod .top-row { display: flex; align-items: center; gap: 14px; }
+  .prod h3 { font-size: 22px; }
+  .prod .role { color: var(--muted); font-size: 15px; line-height: 1.4; }
+  .prod > p { margin-top: 22px; color: var(--ink-2); }
+  .prod ul { list-style: none; padding: 0; margin: 22px 0 0; display: grid; gap: 10px; }
+  .prod li { display: flex; gap: 12px; align-items: flex-start; font-size: 16px; color: var(--ink-2); line-height: 1.6; }
+  .prod li svg.i { margin-top: 3px; }
+  .prod.auth li svg.i { color: var(--green); }
+  .prod.board li svg.i { color: var(--amber-ink); }
+  .prod .more { margin-top: auto; padding-top: 28px; display: flex; gap: 8px; flex-wrap: wrap; }
 
-  /* ---------- 게시판 네 가지 ---------- */
-  .kinds { display: grid; grid-template-columns: 320px 1fr; gap: 56px; margin-top: 56px; align-items: start; }
-  .kinds [role="tablist"] { display: flex; flex-direction: column; border-top: 1px solid var(--line); }
-  .kinds [role="tab"] {
-    all: unset; box-sizing: border-box; cursor: pointer; display: block; padding: 20px 4px 20px 20px; position: relative;
-    border-bottom: 1px solid var(--line); transition: background-color 0.15s ease;
-  }
-  .kinds [role="tab"] b { display: block; font-size: 18px; font-weight: 600; color: var(--ink-2); transition: color 0.15s ease; }
-  .kinds [role="tab"] span { display: block; margin-top: 2px; font-size: 15px; line-height: 1.6; color: var(--muted); }
-  .kinds [role="tab"][aria-selected="true"] b { color: var(--ink); }
-  .kinds [role="tab"] svg { position: absolute; left: 0; top: 26px; width: 14px; height: 14px; color: var(--accent); opacity: 0; transform: rotate(35deg) scale(0.8); transition: opacity 0.18s var(--ease-out), transform 0.18s var(--ease-out); }
-  .kinds [role="tab"][aria-selected="true"] svg { opacity: 1; transform: rotate(35deg) scale(1); }
-  .kinds [role="tab"]:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-  @media (hover: hover) and (pointer: fine) { .kinds [role="tab"]:hover b { color: var(--ink); } }
-  .kinds [role="tab"] { padding-left: 24px; }
-  .swap { position: relative; }
-  .swap .frame { position: relative; }
-  .swap .layer { position: absolute; inset: 40px 0 0 0; opacity: 0; transition: opacity 0.22s var(--ease-out); }
-  .swap .layer.on { opacity: 1; }
-  .swap .base { visibility: hidden; }
-  .swap .layer img { height: 100%; object-fit: cover; object-position: top; }
+  /* ---------- 흐름 ---------- */
+  .flow { background: var(--surface); border-radius: var(--r-l); box-shadow: 0 0 0 1px var(--line); padding: 48px 40px 40px; }
+  .lane { display: grid; grid-template-columns: 1fr auto 1fr auto 1fr; align-items: center; gap: 12px; max-width: 860px; margin: 0 auto; }
+  .node { text-align: center; }
+  .node .tile { margin: 0 auto 12px; width: 56px; height: 56px; border-radius: 16px; }
+  .node .tile.plain { background: var(--card); color: var(--ink-2); }
+  .node b { display: block; font-size: 16px; }
+  .node span { font-size: 14px; color: var(--muted); }
+  .link { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 120px; color: var(--muted); font-size: 13px; }
+  .link .line { width: 100%; height: 1px; background: repeating-linear-gradient(90deg, var(--soft) 0 4px, transparent 4px 9px); position: relative; }
+  .link .line::after { content: ""; position: absolute; right: -1px; top: -4px; border: 4.5px solid transparent; border-left: 6px solid var(--soft); border-right: 0; }
+  .ticket { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 6px; background: var(--navy-50); color: var(--navy); font-weight: 500; }
+  .ticket svg.i { width: 14px; height: 14px; vertical-align: 0; }
+  .steps { list-style: none; counter-reset: s; margin: 44px 0 0; padding: 32px 0 0; border-top: 1px solid var(--line-2); display: grid; grid-template-columns: repeat(4, 1fr); gap: 28px; }
+  .steps li { counter-increment: s; font-size: 15px; color: var(--ink-2); line-height: 1.65; }
+  .steps li::before { content: counter(s); display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--card); color: var(--ink); font-size: 13px; font-weight: 600; margin-bottom: 12px; }
+  .steps b { display: block; color: var(--ink); font-size: 16px; margin-bottom: 4px; }
+  .flow-note { max-width: 720px; margin: 28px auto 0; text-align: center; font-size: 15px; color: var(--muted); }
 
-  /* ---------- 쓰는 화면 ---------- */
-  .split { display: grid; grid-template-columns: 5fr 7fr; gap: 64px; align-items: center; }
-  .facts { list-style: none; margin: 32px 0 0; padding: 0; border-top: 1px solid var(--line); }
-  .facts li { padding: 16px 0; border-bottom: 1px solid var(--line); font-size: 16.5px; line-height: 1.65; }
-  .facts b { font-weight: 600; }
-  .facts span { color: var(--ink-2); }
+  /* ---------- 기능 카드 ---------- */
+  .bento { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .card { background: var(--card); border-radius: var(--r-l); padding: 24px 24px 26px; display: flex; flex-direction: column; min-height: 330px; }
+  .card .vis { flex: 1; display: grid; place-items: center; padding: 12px 0 24px; }
+  .card h3 { font-size: 17px; display: flex; align-items: center; gap: 8px; justify-content: space-between; }
+  .card h3 .tag { font-size: 12px; padding: 1px 8px; }
+  .card p { margin-top: 6px; font-size: 15px; color: var(--ink-2); line-height: 1.65; }
+  .mini { background: var(--surface); border-radius: 12px; box-shadow: 0 0 0 1px var(--line), 0 8px 20px -10px rgb(23 25 30 / 0.18); font-size: 13px; color: var(--ink-2); }
+  .mini svg.i { width: 15px; height: 15px; vertical-align: -3px; }
+  .v-login { width: 220px; padding: 16px; display: grid; gap: 8px; }
+  .v-login .f { height: 30px; border-radius: 7px; box-shadow: inset 0 0 0 1px var(--line); display: flex; align-items: center; gap: 8px; padding: 0 10px; color: var(--soft); }
+  .v-login .b { height: 32px; border-radius: 7px; background: var(--navy); color: #fff; display: grid; place-items: center; font-weight: 500; }
+  .v-list { width: 236px; padding: 6px 0; }
+  .v-list div { display: flex; align-items: center; gap: 10px; padding: 8px 14px; }
+  .v-list div + div { border-top: 1px solid var(--line-2); }
+  .v-list em { margin-left: auto; font-style: normal; font-size: 12px; padding: 1px 8px; border-radius: 999px; }
+  .ok { background: var(--green-50); color: var(--green-ink); }
+  .no { background: var(--card); color: var(--muted); }
+  .wait { background: var(--amber-50); color: var(--amber-ink); }
+  .v-lock { display: grid; justify-items: center; gap: 12px; }
+  .v-lock .tile { width: 60px; height: 60px; border-radius: 18px; }
+  .v-lock .row { display: flex; gap: 6px; }
+  .v-lock .row span { padding: 3px 10px; border-radius: 999px; background: var(--surface); box-shadow: 0 0 0 1px var(--line); font-size: 12.5px; }
+  .v-lock .row span.on { background: var(--ink); color: #fff; box-shadow: none; }
+  .v-kinds { display: grid; grid-template-columns: repeat(4, 64px); gap: 10px; }
+  .v-kinds div { height: 72px; border-radius: 12px; background: var(--surface); box-shadow: 0 0 0 1px var(--line); display: grid; place-items: center; align-content: center; gap: 6px; font-size: 12px; color: var(--ink-2); }
+  .v-kinds svg.i { width: 20px; height: 20px; color: var(--amber-ink); }
+  .v-photo { display: flex; gap: 12px; align-items: flex-end; }
+  .v-photo figure { margin: 0; }
+  .v-photo .ph { border-radius: 10px; overflow: hidden; box-shadow: 0 0 0 1px var(--line); background: var(--surface); }
+  .v-photo .ph img { width: 100%; height: 100%; object-fit: cover; }
+  .v-photo .big { width: 150px; height: 100px; }
+  .v-photo .sm { width: 60px; height: 40px; }
+  .v-photo figcaption { font: 11.5px/1.4 var(--mono); color: var(--muted); margin-top: 6px; text-align: center; }
+  .v-pin { width: 240px; padding: 6px 0; }
+  .v-pin div { display: flex; align-items: center; gap: 8px; padding: 8px 14px; }
+  .v-pin div + div { border-top: 1px solid var(--line-2); }
+  .v-pin .pin { color: var(--navy); }
+  .v-pin em { margin-left: auto; font-style: normal; font-size: 12px; color: var(--muted); }
+  .v-pin em.s { color: var(--navy); background: var(--navy-50); padding: 0 7px; border-radius: 999px; }
+  .v-trash { width: 230px; padding: 14px; display: grid; gap: 10px; }
+  .v-trash .h { display: flex; justify-content: space-between; color: var(--ink); font-weight: 500; }
+  .v-trash .h small { color: var(--muted); font-weight: 400; font-size: 12px; }
+  .v-trash .note { font-size: 12px; color: var(--muted); }
+  .v-trash .acts { display: flex; gap: 6px; }
+  .v-trash .acts span { flex: 1; text-align: center; padding: 4px 0; border-radius: 6px; box-shadow: inset 0 0 0 1px var(--line); font-size: 12px; }
+  .v-off { display: grid; justify-items: center; gap: 14px; }
+  .v-off .apps-r { display: flex; gap: 8px; }
+  .v-off .apps-r span { width: 44px; height: 44px; border-radius: 12px; background: var(--surface); box-shadow: 0 0 0 1px var(--line); display: grid; place-items: center; color: var(--soft); }
+  .v-off .apps-r svg.i { width: 19px; height: 19px; }
+  .v-off .st { display: inline-flex; gap: 6px; align-items: center; padding: 4px 12px; border-radius: 999px; background: #f6e2df; color: #9b3a30; font-size: 12.5px; font-weight: 500; }
+  .v-off .st svg.i { width: 14px; height: 14px; }
+  .v-site { width: 240px; overflow: hidden; }
+  .v-site .sh { display: flex; gap: 8px; align-items: center; padding: 9px 12px; border-bottom: 1px solid var(--line-2); font-weight: 600; color: var(--ink); font-size: 12px; }
+  .v-site .sh span { margin-left: auto; display: flex; gap: 8px; font-weight: 400; color: var(--muted); font-size: 11px; }
+  .v-site .sh i { font-style: normal; }
+  .v-site .bd { margin: 10px; border-radius: 8px; border: 1.5px dashed var(--amber); background: var(--amber-50); padding: 10px; display: grid; gap: 6px; }
+  .v-site .bd i { display: block; height: 6px; border-radius: 3px; background: rgb(133 88 10 / 0.25); }
+  .v-site .bd i:nth-child(2) { width: 70%; }
+  .v-site .bd i:nth-child(3) { width: 85%; }
+  .v-site .sf { padding: 7px 12px; font-size: 10.5px; color: var(--soft); border-top: 1px solid var(--line-2); }
 
-  /* ---------- 관리 ---------- */
-  .adm { display: grid; grid-template-columns: 1.55fr 1fr; gap: 32px; margin-top: 56px; align-items: start; }
-  .adm .col { display: grid; gap: 32px; }
+  /* ---------- 휴대폰 ---------- */
+  .phones { display: grid; grid-template-columns: repeat(4, 1fr); gap: 24px; max-width: 920px; margin: 0 auto; }
+  .phones figure { margin: 0; }
+  .phones .phone img { aspect-ratio: 390 / 800; object-fit: cover; object-position: top; }
+  .phones figcaption { margin-top: 14px; display: flex; justify-content: center; }
 
-  /* ---------- 사이트에 맞춰 ---------- */
-  .look { display: grid; grid-template-columns: 1fr 1fr; gap: 64px; align-items: center; }
-  .phones { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; max-width: 520px; margin-left: auto; }
-  .phones .phone:nth-child(2) { margin-top: 48px; }
-  .swatches { display: flex; gap: 10px; margin: 28px 0 0; }
-  .swatches i { width: 28px; height: 28px; border-radius: 50%; border: 1px solid rgb(0 0 0 / 0.12); }
-  .list { list-style: none; margin: 28px 0 0; padding: 0; }
-  .list li { display: flex; gap: 12px; padding: 7px 0; color: var(--ink-2); font-size: 16.5px; }
-  .list svg { margin-top: 6px; width: 16px; height: 16px; color: var(--ok); }
-
-  /* ---------- 권한과 안전 ---------- */
-  .defs { margin: 48px 0 0; display: grid; grid-template-columns: 1fr 1fr; gap: 0 64px; }
-  .defs div { padding: 22px 0; border-top: 1px solid var(--line); }
-  .defs dt { font-weight: 600; font-size: 17px; }
-  .defs dd { margin: 4px 0 0; color: var(--ink-2); font-size: 16px; line-height: 1.7; }
+  /* ---------- 보안 ---------- */
+  .safe { display: grid; grid-template-columns: 1fr 1fr; gap: 0 56px; max-width: 980px; margin: 0 auto; }
+  .safe div { display: grid; grid-template-columns: 40px 1fr; gap: 0 16px; padding: 22px 0; border-top: 1px solid var(--line); }
+  .safe .tile { width: 40px; height: 40px; border-radius: 11px; grid-row: span 2; }
+  .safe .tile svg.i { width: 19px; height: 19px; }
+  .safe .tile.auth { background: var(--green-50); color: var(--green-ink); }
+  .safe .tile.board { background: var(--amber-50); color: var(--amber-ink); }
+  .safe dt { font-weight: 600; line-height: 1.5; }
+  .safe dd { margin: 4px 0 0; font-size: 15px; color: var(--ink-2); line-height: 1.65; }
 
   /* ---------- 설치 ---------- */
-  .install { display: grid; grid-template-columns: 6fr 5fr; gap: 72px; align-items: start; }
-  .steps { list-style: none; counter-reset: st; margin: 36px 0 0; padding: 0; }
-  .steps li { counter-increment: st; position: relative; padding: 0 0 28px 52px; }
-  .steps li::before { content: counter(st); position: absolute; left: 0; top: 2px; width: 32px; height: 32px; border: 1px solid var(--line); border-radius: 50%; display: grid; place-items: center; font: 500 14px/1 var(--sans); background: var(--white); }
-  .steps li::after { content: ""; position: absolute; left: 16px; top: 38px; bottom: 6px; width: 1px; background: var(--line); }
-  .steps li:last-child::after { display: none; }
-  .steps b { display: block; font-weight: 600; }
-  .steps span { color: var(--ink-2); font-size: 16px; line-height: 1.7; }
-  .req { margin: 40px 0 0; padding-top: 24px; border-top: 1px solid var(--line); font-size: 15px; color: var(--ink-2); line-height: 1.8; }
-  .req b { color: var(--ink); font-weight: 600; }
+  .inst { display: grid; grid-template-columns: 1.05fr 1fr; gap: 56px; align-items: start; }
+  .inst .head { text-align: left; margin: 0 0 40px; }
+  .seq { list-style: none; counter-reset: q; margin: 0; padding: 0; }
+  .seq li { counter-increment: q; position: relative; padding: 0 0 26px 52px; }
+  .seq li::before { content: counter(q); position: absolute; left: 0; top: 0; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font-size: 14px; font-weight: 600; background: var(--surface); box-shadow: 0 0 0 1px var(--line); }
+  .seq li::after { content: ""; position: absolute; left: 16px; top: 38px; bottom: 6px; width: 1px; background: var(--line); }
+  .seq li:last-child::after { display: none; }
+  .seq b { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 17px; line-height: 1.6; }
+  .seq b .tag { font-size: 12px; padding: 1px 8px; font-weight: 500; }
+  .seq p { margin-top: 4px; font-size: 15.5px; color: var(--ink-2); }
+  .inst pre { margin: 0; font-size: 13px; }
+  .inst .need { margin-top: 16px; font-size: 14.5px; color: var(--muted); }
 
-  .end { text-align: left; }
-  .end .acts { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 32px; }
+  /* ---------- 다른 프로그램 ---------- */
+  .apps { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+  .apps div { width: 150px; padding: 18px 16px; border-radius: 14px; background: var(--card); display: grid; gap: 22px; font-size: 15px; font-weight: 500; }
+  .apps div svg.i { width: 22px; height: 22px; color: var(--ink-2); }
+  .apps div.me { background: var(--amber-50); color: var(--amber-ink); }
+  .apps div.me svg.i { color: var(--amber-ink); }
+  .apps-note { text-align: center; margin-top: 22px; font-size: 15px; color: var(--muted); }
 
-  @media (max-width: 900px) {
-    .kinds, .split, .adm, .look, .install, .defs { grid-template-columns: 1fr; gap: 40px; }
-    .defs { gap: 0; }
-    .kinds [role="tablist"] { flex-direction: row; overflow-x: auto; border-top: 0; border-bottom: 1px solid var(--line); scrollbar-width: none; }
-    .kinds [role="tab"] { flex: 0 0 auto; border-bottom: 0; padding: 12px 16px; }
-    .kinds [role="tab"] span { display: none; }
-    .kinds [role="tab"] svg { display: none; }
-    .kinds [role="tab"][aria-selected="true"] { box-shadow: inset 0 -2px 0 var(--accent); }
-    .kinds .panel-note { display: block; }
-    .phones { margin: 0; }
+  /* ---------- 내려받기 ---------- */
+  .get { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+  .get a { display: flex; flex-direction: column; gap: 18px; padding: 26px; border-radius: var(--r-l); background: var(--surface); box-shadow: 0 0 0 1px var(--line); color: var(--ink); text-decoration: none; transition: transform 0.16s var(--ease-out), box-shadow 0.18s ease; }
+  .get a:active { transform: scale(0.985); }
+  @media (hover: hover) and (pointer: fine) { .get a:hover { box-shadow: 0 0 0 1px var(--line), 0 14px 30px -18px rgb(23 25 30 / 0.3); } }
+  .get b { font-size: 18px; display: block; }
+  .get span { font-size: 15px; color: var(--ink-2); line-height: 1.6; }
+  .get .go { margin-top: auto; display: inline-flex; align-items: center; gap: 6px; font-size: 14.5px; color: var(--navy); font-weight: 500; }
+
+  @media (max-width: 960px) {
+    .bento { grid-template-columns: 1fr 1fr; }
+    .inst { grid-template-columns: 1fr; gap: 40px; }
+    .steps { grid-template-columns: 1fr 1fr; }
   }
   @media (max-width: 760px) {
-    .hero .in { padding: 48px 16px 0; }
-    .hero .lead { font-size: 17px; }
-    .hero .stage { margin-top: 36px; max-height: 300px; }
-    section.s > .in { padding: 64px 16px; }
-    .kinds { margin-top: 36px; }
-    .adm { margin-top: 36px; }
+    section { padding-top: 96px; }
+    .hero { padding-top: 56px; }
+    .thumbs { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .pair, .safe, .get { grid-template-columns: 1fr; }
+    .prod { padding: 28px 24px; }
+    .flow { padding: 32px 20px 28px; }
+    .lane { grid-template-columns: 1fr; gap: 6px; }
+    .link { min-width: 0; padding: 4px 0; }
+    .link .line { width: 1px; height: 22px; background: repeating-linear-gradient(180deg, var(--soft) 0 4px, transparent 4px 9px); }
+    .link .line::after { display: none; }
+    .phones { grid-template-columns: 1fr 1fr; }
   }
-  .panel-note { display: none; margin-top: 12px; font-size: 15px; color: var(--ink-2); }
+  @media (max-width: 560px) {
+    .bento { grid-template-columns: 1fr; }
+    .card { min-height: 300px; }
+    .steps { grid-template-columns: 1fr; }
+    .head p, .hero .lead { font-size: 16.5px; }
+    .apps div { width: calc(50% - 6px); }
+  }
 </style>
 </head>
 <body>
+<!-- icons:start --><svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14" /> <path d="m12 5 7 7-7 7" /></symbol><symbol id="i-at-sign" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" /> <path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8" /></symbol><symbol id="i-book-open" viewBox="0 0 24 24"><path d="M12 5v16" /> <path d="M20.001 19A2 2 0 0022 17V5a2 2 0 00-1.999-2L16 3.002A5 5 0 0012 5a5 5 0 00-4-2H4a2 2 0 00-2 2v12a2 2 0 001.999 2H8a5 5 0 014 2 5 5 0 014-2z" /></symbol><symbol id="i-book-open-text" viewBox="0 0 24 24"><path d="M12 5v16" /> <path d="M16 13h2" /> <path d="M16 9h2" /> <path d="M20.001 19A2 2 0 0022 17V5a2 2 0 00-1.999-2L16 3.002A5 5 0 0012 5a5 5 0 00-4-2H4a2 2 0 00-2 2v12a2 2 0 001.999 2H8a5 5 0 014 2 5 5 0 014-2z" /> <path d="M6 13h2" /> <path d="M6 9h2" /></symbol><symbol id="i-building-2" viewBox="0 0 24 24"><path d="M10 12h4" /> <path d="M10 8h4" /> <path d="M14 21v-3a2 2 0 0 0-4 0v3" /> <path d="M6 10H4a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-2" /> <path d="M6 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16" /></symbol><symbol id="i-circle-play" viewBox="0 0 24 24"><path d="M9 9.003a1 1 0 0 1 1.517-.859l4.997 2.997a1 1 0 0 1 0 1.718l-4.997 2.997A1 1 0 0 1 9 14.996z" /> <circle cx="12" cy="12" r="10" /></symbol><symbol id="i-code-xml" viewBox="0 0 24 24"><path d="m18 16 4-4-4-4" /> <path d="m6 8-4 4 4 4" /> <path d="m14.5 4-5 16" /></symbol><symbol id="i-database" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3" /> <path d="M3 5V19A9 3 0 0 0 21 19V5" /> <path d="M3 12A9 3 0 0 0 21 12" /></symbol><symbol id="i-download" viewBox="0 0 24 24"><path d="M12 15V3" /> <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /> <path d="m7 10 5 5 5-5" /></symbol><symbol id="i-eraser" viewBox="0 0 24 24"><path d="M21 21H8a2 2 0 0 1-1.42-.587l-3.994-3.999a2 2 0 0 1 0-2.828l10-10a2 2 0 0 1 2.829 0l5.999 6a2 2 0 0 1 0 2.828L12.834 21" /> <path d="m5.082 11.09 8.828 8.828" /></symbol><symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49" /> <path d="M14.084 14.158a3 3 0 0 1-4.242-4.242" /> <path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143" /> <path d="m2 2 20 20" /></symbol><symbol id="i-file-key" viewBox="0 0 24 24"><path d="M14 2v5a1 1 0 0 0 1 1h5" /> <path d="M4 12v6" /> <path d="M4 14h2" /> <path d="M9.65 22H18a2 2 0 0 0 2-2V8a2.4 2.4 0 0 0-.706-1.706l-3.588-3.588A2.4 2.4 0 0 0 14 2H6a2 2 0 0 0-2 2v4" /> <circle cx="4" cy="20" r="2" /></symbol><symbol id="i-file-text" viewBox="0 0 24 24"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z" /> <path d="M14 2v5a1 1 0 0 0 1 1h5" /> <path d="M10 9H8" /> <path d="M16 13H8" /> <path d="M16 17H8" /></symbol><symbol id="i-folder-lock" viewBox="0 0 24 24"><rect width="8" height="5" x="14" y="17" rx="1" /> <path d="M10 20H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H20a2 2 0 0 1 2 2v2.5" /> <path d="M20 17v-2a2 2 0 1 0-4 0v2" /></symbol><symbol id="i-globe-lock" viewBox="0 0 24 24"><path d="M15.686 15A14.5 14.5 0 0 1 12 22a14.5 14.5 0 0 1 0-20 10 10 0 1 0 9.542 13" /> <path d="M2 12h8.5" /> <path d="M20 6V4a2 2 0 1 0-4 0v2" /> <rect width="8" height="5" x="14" y="6" rx="1" /></symbol><symbol id="i-hard-drive" viewBox="0 0 24 24"><path d="M10 16h.01" /> <path d="M2.212 11.577a2 2 0 0 0-.212.896V18a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-5.527a2 2 0 0 0-.212-.896L18.55 5.11A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z" /> <path d="M21.946 12.013H2.054" /> <path d="M6 16h.01" /></symbol><symbol id="i-hash" viewBox="0 0 24 24"><line x1="4" x2="20" y1="9" y2="9" /> <line x1="4" x2="20" y1="15" y2="15" /> <line x1="10" x2="8" y1="3" y2="21" /> <line x1="16" x2="14" y1="3" y2="21" /></symbol><symbol id="i-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" /> <path d="M3 3v5h5" /> <path d="M12 7v5l4 2" /></symbol><symbol id="i-images" viewBox="0 0 24 24"><path d="m22 11-1.296-1.296a2.4 2.4 0 0 0-3.408 0L11 16" /> <path d="M4 8a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2" /> <circle cx="13" cy="7" r="1" fill="currentColor" /> <rect x="8" y="2" width="14" height="14" rx="2" /></symbol><symbol id="i-key-round" viewBox="0 0 24 24"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z" /> <circle cx="16.5" cy="7.5" r=".5" fill="currentColor" /></symbol><symbol id="i-layers" viewBox="0 0 24 24"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z" /> <path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12" /> <path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17" /></symbol><symbol id="i-layout-grid" viewBox="0 0 24 24"><rect width="7" height="7" x="3" y="3" rx="1" /> <rect width="7" height="7" x="14" y="3" rx="1" /> <rect width="7" height="7" x="14" y="14" rx="1" /> <rect width="7" height="7" x="3" y="14" rx="1" /></symbol><symbol id="i-lock" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2" ry="2" /> <path d="M7 11V7a5 5 0 0 1 10 0v4" /></symbol><symbol id="i-lock-keyhole" viewBox="0 0 24 24"><circle cx="12" cy="16" r="1" /> <rect x="3" y="10" width="18" height="12" rx="2" /> <path d="M7 10V7a5 5 0 0 1 10 0v3" /></symbol><symbol id="i-monitor-smartphone" viewBox="0 0 24 24"><path d="M10 14v4" /> <path d="M18 5a2 2 0 00-2-2H4a2 2 0 00-2 2v7a2 2 0 002 2h7" /> <path d="M7 18h4" /> <rect x="15" y="9" width="7" height="12" rx="2" /></symbol><symbol id="i-newspaper" viewBox="0 0 24 24"><path d="M15 18h-5" /> <path d="M18 14h-8" /> <path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-4 0v-9a2 2 0 0 1 2-2h2" /> <rect width="8" height="4" x="10" y="6" rx="1" /></symbol><symbol id="i-package-x" viewBox="0 0 24 24"><path d="M12 22V12" /> <path d="m16.5 14.5 5 5" /> <path d="m16.5 19.5 5-5" /> <path d="M21 10.5V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.729l7 4a2 2 0 0 0 2 .001l.13-.074" /> <path d="M3.29 7 12 12l8.71-5" /> <path d="m7.5 4.27 8.997 5.148" /></symbol><symbol id="i-panels-top-left" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2" /> <path d="M3 9h18" /> <path d="M9 21V9" /></symbol><symbol id="i-paperclip" viewBox="0 0 24 24"><path d="m16 6-8.414 8.586a2 2 0 0 0 2.829 2.829l8.414-8.586a4 4 0 1 0-5.657-5.657l-8.379 8.551a6 6 0 1 0 8.485 8.485l8.379-8.551" /></symbol><symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 17v5" /> <path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z" /></symbol><symbol id="i-power" viewBox="0 0 24 24"><path d="M12 2v10" /> <path d="M18.4 6.6a9 9 0 1 1-12.77.04" /></symbol><symbol id="i-scale" viewBox="0 0 24 24"><path d="M12 3v18" /> <path d="m19 8 3 8a5 5 0 0 1-6 0zV7" /> <path d="M3 7h1a17 17 0 0 0 8-2 17 17 0 0 0 8 2h1" /> <path d="m5 8 3 8a5 5 0 0 1-6 0zV7" /> <path d="M7 21h10" /></symbol><symbol id="i-scroll-text" viewBox="0 0 24 24"><path d="M15 12h-5" /> <path d="M15 8h-5" /> <path d="M19 17V5a2 2 0 0 0-2-2H4" /> <path d="M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3" /></symbol><symbol id="i-server" viewBox="0 0 24 24"><rect width="20" height="8" x="2" y="2" rx="2" ry="2" /> <rect width="20" height="8" x="2" y="14" rx="2" ry="2" /> <line x1="6" x2="6.01" y1="6" y2="6" /> <line x1="6" x2="6.01" y1="18" y2="18" /></symbol><symbol id="i-shield-check" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" /> <path d="m9 12 2 2 4-4" /></symbol><symbol id="i-square-pen" viewBox="0 0 24 24"><path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" /> <path d="M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z" /></symbol><symbol id="i-ticket" viewBox="0 0 24 24"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z" /> <path d="M13 5v2" /> <path d="M13 17v2" /> <path d="M13 11v2" /></symbol><symbol id="i-timer" viewBox="0 0 24 24"><line x1="10" x2="14" y1="2" y2="2" /> <line x1="12" x2="15" y1="14" y2="11" /> <circle cx="12" cy="14" r="8" /></symbol><symbol id="i-trash-2" viewBox="0 0 24 24"><path d="M10 11v6" /> <path d="M14 11v6" /> <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" /> <path d="M3 6h18" /> <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" /></symbol><symbol id="i-user-check" viewBox="0 0 24 24"><path d="m16 11 2 2 4-4" /> <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /> <circle cx="9" cy="7" r="4" /></symbol><symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /> <path d="M16 3.128a4 4 0 0 1 0 7.744" /> <path d="M22 21v-2a4 4 0 0 0-3-3.87" /> <circle cx="9" cy="7" r="4" /></symbol><symbol id="i-wallet" viewBox="0 0 24 24"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1" /> <path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4" /></symbol></svg><!-- icons:end -->
+<a class="skip" href="#main">본문으로 건너뛰기</a>
 
-<svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <symbol id="pin" viewBox="0 0 24 24"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></symbol>
-  <symbol id="check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
-  <symbol id="book" viewBox="0 0 24 24"><path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></symbol>
-  <symbol id="dl" viewBox="0 0 24 24"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></symbol>
-  <symbol id="lock" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
-</svg>
+<header class="top"><div class="wrap top-in">
+  <a class="brand" href="./" aria-label="raju-auth · raju-board 소개"><span class="mark" aria-hidden="true"><span class="a"><svg class="i" aria-hidden="true"><use href="#i-key-round"/></svg></span><span class="b"><svg class="i" aria-hidden="true"><use href="#i-pin"/></svg></span></span>raju<small>auth · board</small></a>
+  <nav class="nav" aria-label="주 메뉴">
+    <a href="#two">두 프로그램</a>
+    <a href="#how">동작 방식</a>
+    <a href="#features">기능</a>
+    <a href="#install">설치</a>
+    <a href="manual.html">매뉴얼</a>
+  </nav>
+  <div class="top-act"><a class="btn sm dark" href="#get">내려받기</a></div>
+</div></header>
 
-<header class="top">
-  <div class="in">
-    <a class="logo" href="./"><svg class="i"><use href="#pin"/></svg>raju-board</a>
-    <nav aria-label="주 메뉴">
-      <a href="#kinds">게시판</a>
-      <a href="#install">설치</a>
-      <a href="manual.html">매뉴얼</a>
-      <a class="btn primary sm go" href="https://github.com/byraju-hub/raju-board/releases">내려받기</a>
-    </nav>
+<main id="main">
+
+<!-- ===================== 첫 화면 ===================== -->
+<div class="hero"><div class="wrap">
+  <span class="tag both rise" style="--i:0"><svg class="i" aria-hidden="true"><use href="#i-layers"/></svg>raju-auth 0.7 · raju-board 0.1</span>
+  <h1 class="rise" style="--i:1">교회 홈페이지에 로그인과 게시판을<span>파일만 올려 붙입니다</span></h1>
+  <p class="lead rise" style="--i:2">통합 로그인 raju-auth 와 게시판·갤러리 raju-board 는 함께 쓰도록 만든 두 프로그램입니다. PHP 와 MariaDB 가 있는 웹호스팅에 올리고 설치 화면을 따라가면 끝납니다.</p>
+  <div class="acts rise" style="--i:3">
+    <a class="btn dark" href="manual.html"><svg class="i" aria-hidden="true"><use href="#i-book-open"/></svg>설치 매뉴얼</a>
+    <a class="btn" href="#get"><svg class="i" aria-hidden="true"><use href="#i-download"/></svg>내려받기</a>
   </div>
-</header>
+  <div class="facts rise" style="--i:4">
+    <span><svg class="i" aria-hidden="true"><use href="#i-server"/></svg>PHP 8.1 이상</span>
+    <span><svg class="i" aria-hidden="true"><use href="#i-database"/></svg>MariaDB · MySQL</span>
+    <span><svg class="i" aria-hidden="true"><use href="#i-package-x"/></svg>Composer·Node 필요 없음</span>
+    <span><svg class="i" aria-hidden="true"><use href="#i-scale"/></svg>AGPL-3.0</span>
+  </div>
 
-<main>
-  <section class="hero">
-    <div class="in">
-      <h1>공지와 사진, 설교 영상을 올리는 게시판을 홈페이지에 붙입니다</h1>
-      <p class="lead">raju-board 는 카페24 같은 일반 웹호스팅에 파일을 복사해서 설치하는 PHP 게시판·갤러리 모듈입니다. 서버에 Composer 도 Node 도 필요 없습니다.</p>
-      <div class="acts">
-        <a class="btn primary" href="manual.html#install">설치 방법 보기</a>
-        <a class="btn" href="https://github.com/byraju-hub/raju-board">소스 보기</a>
-      </div>
-      <p class="meta">PHP 8.1 이상, MariaDB 10.4 이상에서 동작하고 AGPL-3.0 으로 공개합니다.</p>
-      <div class="stage">
-        <div class="frame">
-          <div class="bar"><svg class="i"><use href="#lock"/></svg>hanbit.example/board/gallery</div>
-          <img src="img/v-gallery.webp" width="1280" height="800" alt="행사 사진 게시판의 목록 화면. 풍경 사진이 바둑판 모양으로 놓여 있다.">
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <section class="s" id="kinds">
-    <div class="in">
-      <h2>게시판은 네 가지입니다</h2>
-      <p class="sub">게시판마다 종류를 하나 고릅니다. 종류에 따라 글쓰기 화면과 목록 모양이 달라집니다.</p>
-      <div class="kinds">
-        <div role="tablist" aria-label="게시판 종류" id="kindTabs">
-          <button role="tab" id="t0" aria-selected="true" aria-controls="p0"><svg class="i"><use href="#pin"/></svg><b>일반</b><span>글과 본문 사진. 공지와 소식에 씁니다.</span></button>
-          <button role="tab" id="t1" aria-selected="false" aria-controls="p0" tabindex="-1"><svg class="i"><use href="#pin"/></svg><b>갤러리</b><span>사진 여러 장을 한꺼번에 올리고, 바둑판 목록으로 봅니다.</span></button>
-          <button role="tab" id="t2" aria-selected="false" aria-controls="p0" tabindex="-1"><svg class="i"><use href="#pin"/></svg><b>영상</b><span>유튜브 주소를 붙여 넣으면 대표 그림이 목록에 나옵니다.</span></button>
-          <button role="tab" id="t3" aria-selected="false" aria-controls="p0" tabindex="-1"><svg class="i"><use href="#pin"/></svg><b>자료실</b><span>주보와 양식 같은 첨부파일 중심입니다.</span></button>
-        </div>
-        <div class="swap" id="p0" role="tabpanel" aria-labelledby="t0">
-          <div class="frame">
-            <div class="bar"><svg class="i"><use href="#lock"/></svg><span id="kindUrl">hanbit.example/board/notice</span></div>
-            <img class="base" src="img/v-list.webp" width="1280" height="800" alt="">
-            <div class="layer on"><img src="img/v-list.webp" alt="일반 게시판의 글 목록. 맨 위에 상단 고정된 성탄 예배 안내가 있다." loading="lazy"></div>
-            <div class="layer"><img src="img/v-gallery.webp" alt="갤러리 게시판의 목록. 풍경 사진이 바둑판 모양으로 놓여 있다." loading="lazy"></div>
-            <div class="layer"><img src="img/v-video.webp" alt="영상 게시판의 목록. 설교 영상의 대표 그림이 놓여 있다." loading="lazy"></div>
-            <div class="layer"><img src="img/v-files.webp" alt="자료실 게시판의 목록." loading="lazy"></div>
-          </div>
-          <p class="panel-note" id="kindNote"></p>
-        </div>
+  <div class="stage rise" style="--i:5">
+    <div class="window">
+      <div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url" id="stage-url">hanbit.example/board/gallery</span></div>
+      <div class="screen" id="stage">
+        <img class="on" src="img/board/v-gallery.webp" width="1280" height="800" alt="사이트 머리글 안에서 열린 행사 사진 갤러리">
+        <img src="img/board/a-editor.webp" width="1360" height="860" alt="글 고치기 화면. 왼쪽에 편집기, 오른쪽에 저장과 게시 설정" loading="lazy">
+        <img src="img/board/a-posts.webp" width="1360" height="860" alt="게시판 관리 화면의 모든 글 목록" loading="lazy">
+        <img src="img/auth/home-user.webp" width="1600" height="1014" alt="로그인한 사람의 첫 화면. 허가된 프로그램 목록" loading="lazy">
+        <img src="img/auth/admin-accounts.webp" width="1600" height="1095" alt="통합 로그인 관리 화면의 계정 목록" loading="lazy">
+        <img src="img/auth/admin-apps.webp" width="1600" height="2229" alt="프로그램마다 보안 수준과 가입 방식을 정하는 화면" loading="lazy">
       </div>
     </div>
-  </section>
-
-  <section class="s alt">
-    <div class="in">
-      <div class="split">
-        <div>
-          <h2>글은 이렇게 씁니다</h2>
-          <p class="sub">굵게, 목록, 인용, 링크, 사진, 유튜브까지 편집기 하나로 씁니다.</p>
-          <ul class="facts">
-            <li><b>고치는 대로 저절로 저장합니다.</b> <span>저장하지 못한 내용은 브라우저에 남아 있어서 되살릴 수 있습니다.</span></li>
-            <li><b>사진은 끌어다 놓습니다.</b> <span>브라우저에서 먼저 줄여 올리고, 서버가 보기용과 목록용 두 장으로 다시 만듭니다.</span></li>
-            <li><b>예약 게시와 상단 고정.</b> <span>정한 시각에 열리고, 고정은 기한을 정할 수 있습니다.</span></li>
-            <li><b>같이 고치다 덮어쓰지 않습니다.</b> <span>다른 창에서 먼저 바뀌었으면 알려 주고 고르게 합니다.</span></li>
-          </ul>
-        </div>
-        <figure class="shot">
-          <div class="frame">
-            <div class="bar"><svg class="i"><use href="#lock"/></svg>hanbit.example/board/admin/</div>
-            <img src="img/a-editor.webp" width="1360" height="860" alt="글 고치기 화면. 왼쪽에 제목과 편집기, 오른쪽에 저장, 게시 내리기, 미리 보기와 게시 시각, 상단 고정 설정이 있다." loading="lazy">
-          </div>
-        </figure>
-      </div>
+    <p class="cap" id="stage-cap" aria-live="polite"><b>게시판</b>사이트의 머리글과 바닥글 안에서 갤러리가 열립니다</p>
+    <div class="thumbs" role="tablist" aria-label="화면 고르기">
+      <button role="tab" aria-selected="true" data-url="hanbit.example/board/gallery" data-cap="<b>게시판</b>사이트의 머리글과 바닥글 안에서 갤러리가 열립니다"><span class="pic"><img src="img/board/v-gallery.webp" alt="" loading="lazy"></span><span class="lab"><i class="board"></i>게시판</span></button>
+      <button role="tab" aria-selected="false" data-url="hanbit.example/board/admin/#/p/12" data-cap="<b>글쓰기</b>사진, 유튜브, 첨부파일까지 편집기 하나로 씁니다"><span class="pic"><img src="img/board/a-editor.webp" alt="" loading="lazy"></span><span class="lab"><i class="board"></i>글쓰기</span></button>
+      <button role="tab" aria-selected="false" data-url="hanbit.example/board/admin/" data-cap="<b>글 관리</b>게시됨, 예약, 임시 저장, 휴지통을 나눠 봅니다"><span class="pic"><img src="img/board/a-posts.webp" alt="" loading="lazy"></span><span class="lab"><i class="board"></i>글 관리</span></button>
+      <button role="tab" aria-selected="false" data-url="example.org/auth/" data-cap="<b>첫 화면</b>로그인하면 허가받은 프로그램만 보입니다"><span class="pic"><img src="img/auth/home-user.webp" alt="" loading="lazy"></span><span class="lab"><i class="auth"></i>첫 화면</span></button>
+      <button role="tab" aria-selected="false" data-url="example.org/auth/admin/accounts" data-cap="<b>계정</b>교인 확인 요청과 사용 신청을 한 목록에서 처리합니다"><span class="pic"><img src="img/auth/admin-accounts.webp" alt="" loading="lazy"></span><span class="lab"><i class="auth"></i>계정</span></button>
+      <button role="tab" aria-selected="false" data-url="example.org/auth/admin/apps" data-cap="<b>프로그램</b>프로그램마다 보안 수준과 가입한 사람의 처리 방식을 정합니다"><span class="pic"><img src="img/auth/admin-apps.webp" alt="" loading="lazy"></span><span class="lab"><i class="auth"></i>프로그램</span></button>
     </div>
-  </section>
+  </div>
+</div></div>
 
-  <section class="s">
-    <div class="in">
-      <h2>관리는 한 곳에서 합니다</h2>
-      <p class="sub">글, 게시판, 저장공간, 설정, 기록이 위쪽 메뉴 다섯 개에 있습니다.</p>
-      <div class="adm">
-        <figure class="shot">
-          <img src="img/a-posts.webp" width="1360" height="860" alt="모든 글 목록. 예약, 임시 저장 표시와 상단 고정 글이 보인다." loading="lazy">
-          <figcaption>글 목록. 전체, 게시됨, 예약, 임시 저장, 휴지통으로 나눠 보고 찾습니다.</figcaption>
-        </figure>
-        <div class="col">
-          <figure class="shot">
-            <img src="img/a-trash-c.webp" width="760" height="330" alt="휴지통 탭에서 두 글을 골라 되살리기와 완전히 지우기 버튼이 나온 화면." loading="lazy">
-            <figcaption>휴지통. 여러 글을 골라 한꺼번에 되살리거나 지웁니다.</figcaption>
-          </figure>
-          <figure class="shot">
-            <img src="img/a-storage-c.webp" width="760" height="440" alt="저장공간 화면. 사용량과 종류별, 게시판별 크기가 보인다." loading="lazy">
-            <figcaption>저장공간. 사용량을 보고, 쓰지 않는 파일을 찾아 지웁니다.</figcaption>
-          </figure>
-        </div>
-      </div>
-    </div>
-  </section>
+<!-- ===================== 두 프로그램 ===================== -->
+<section id="two"><div class="wrap">
+  <div class="head">
+    <h2>로그인은 raju-auth 가,<br>글과 사진은 raju-board 가</h2>
+    <p>둘은 같은 데이터베이스를 씁니다. 한 번 로그인하면 게시판의 글쓰기와 관리 화면에도 그대로 들어갑니다.</p>
+  </div>
+  <div class="pair">
+    <article class="prod auth">
+      <div class="top-row"><span class="tile auth"><svg class="i" aria-hidden="true"><use href="#i-key-round"/></svg></span><div><h3>raju-auth</h3><div class="role">통합 로그인</div></div></div>
+      <p>한 사이트에 있는 여러 프로그램이 함께 쓰는 로그인입니다. 사람은 계정 하나를 갖고, 프로그램마다 사용 허가를 따로 받습니다.</p>
+      <ul>
+        <li><svg class="i" aria-hidden="true"><use href="#i-user-check"/></svg><span>본인이 가입하고, 교인 확인은 계정 담당이 합니다</span></li>
+        <li><svg class="i" aria-hidden="true"><use href="#i-shield-check"/></svg><span>프로그램마다 허가, 정지, 책임자 지정</span></li>
+        <li><svg class="i" aria-hidden="true"><use href="#i-lock-keyhole"/></svg><span>중요한 화면은 비밀번호를 다시 한 번 묻습니다</span></li>
+        <li><svg class="i" aria-hidden="true"><use href="#i-scroll-text"/></svg><span>로그인과 변경은 모두 기록에 남습니다</span></li>
+      </ul>
+      <div class="more"><a class="btn sm" href="manual.html#auth"><svg class="i" aria-hidden="true"><use href="#i-book-open"/></svg>raju-auth 매뉴얼</a><a class="btn sm" href="https://github.com/byraju-hub/raju-auth" rel="noopener"><svg class="i" aria-hidden="true"><use href="#i-code-xml"/></svg>소스</a></div>
+    </article>
+    <article class="prod board">
+      <div class="top-row"><span class="tile board"><svg class="i" aria-hidden="true"><use href="#i-newspaper"/></svg></span><div><h3>raju-board</h3><div class="role">게시판 · 갤러리</div></div></div>
+      <p>공지, 행사 사진, 설교 영상, 주보 자료를 올리는 게시판입니다. 로그인 화면이 따로 없고 raju-auth 에 맡깁니다.</p>
+      <ul>
+        <li><svg class="i" aria-hidden="true"><use href="#i-layout-grid"/></svg><span>일반, 갤러리, 영상, 자료실 네 가지 게시판</span></li>
+        <li><svg class="i" aria-hidden="true"><use href="#i-square-pen"/></svg><span>자동 저장, 예약 게시, 상단 고정이 되는 편집기</span></li>
+        <li><svg class="i" aria-hidden="true"><use href="#i-panels-top-left"/></svg><span>방문자 화면은 사이트의 머리글·바닥글 안에서</span></li>
+        <li><svg class="i" aria-hidden="true"><use href="#i-hard-drive"/></svg><span>저장공간, 휴지통, 관리 기록을 한 곳에서</span></li>
+      </ul>
+      <div class="more"><a class="btn sm" href="manual.html#board"><svg class="i" aria-hidden="true"><use href="#i-book-open"/></svg>raju-board 매뉴얼</a><a class="btn sm" href="https://github.com/byraju-hub/raju-board" rel="noopener"><svg class="i" aria-hidden="true"><use href="#i-code-xml"/></svg>소스</a></div>
+    </article>
+  </div>
+</div></section>
 
-  <section class="s alt">
-    <div class="in">
-      <div class="look">
-        <div>
-          <h2>사이트의 머리글과 바닥글 안에서 열립니다</h2>
-          <p class="sub">방문자 화면은 사이트의 틀 안에 그려집니다. 포인트 색 하나와 글꼴만 정하면 나머지는 회색으로 두어 어느 사이트에나 어울립니다.</p>
-          <div class="swatches" aria-hidden="true"><i style="background:#2f4a8a"></i><i style="background:#1d6b5a"></i><i style="background:#8a3a2f"></i><i style="background:#6b4f9a"></i><i style="background:#3d3d3d"></i></div>
-          <ul class="list">
-            <li><svg class="i"><use href="#check"/></svg>포인트 색 하나, 무료 웹폰트 여덟 가지와 기기 글꼴</li>
-            <li><svg class="i"><use href="#check"/></svg>좁은 화면에서는 편집기의 오른쪽 칸이 아래로 내려옵니다</li>
-            <li><svg class="i"><use href="#check"/></svg>카카오톡 미리보기, 사이트맵, 게시판별 RSS</li>
-            <li><svg class="i"><use href="#check"/></svg>메인 화면에 최근 글과 사진을 넣는 PHP 함수 두 개</li>
-          </ul>
-        </div>
-        <div class="phones">
-          <div class="phone"><img src="img/m-gallery.webp" width="390" height="844" alt="휴대폰에서 본 행사 사진 목록." loading="lazy"></div>
-          <div class="phone"><img src="img/m-post.webp" width="390" height="844" alt="휴대폰에서 본 성탄 예배 안내 글." loading="lazy"></div>
-        </div>
-      </div>
+<!-- ===================== 동작 방식 ===================== -->
+<section id="how"><div class="wrap">
+  <div class="head">
+    <h2>비밀번호는 한 곳에서만 받습니다</h2>
+    <p>게시판은 비밀번호를 보지 않습니다. 로그인은 raju-auth 가 맡고, 게시판에는 30초 동안 한 번만 쓸 수 있는 입장권만 건넵니다.</p>
+  </div>
+  <div class="flow">
+    <div class="lane">
+      <div class="node"><span class="tile plain"><svg class="i" aria-hidden="true"><use href="#i-monitor-smartphone"/></svg></span><b>방문자</b><span>브라우저</span></div>
+      <div class="link"><span>로그인하러</span><span class="line"></span></div>
+      <div class="node"><span class="tile auth"><svg class="i" aria-hidden="true"><use href="#i-key-round"/></svg></span><b>raju-auth</b><span>/auth</span></div>
+      <div class="link"><span class="ticket"><svg class="i" aria-hidden="true"><use href="#i-ticket"/></svg>입장권 30초</span><span class="line"></span></div>
+      <div class="node"><span class="tile board"><svg class="i" aria-hidden="true"><use href="#i-newspaper"/></svg></span><b>raju-board</b><span>/board, 다른 프로그램도 같게</span></div>
     </div>
-  </section>
+    <ol class="steps">
+      <li><b>로그인 화면으로</b>게시판은 로그인하지 않은 사람을 raju-auth 로 보냅니다.</li>
+      <li><b>계정과 허가 확인</b>아이디와 비밀번호, 그 프로그램의 사용 허가와 보안 수준을 봅니다.</li>
+      <li><b>입장권 발급</b>30초짜리 일회용 입장권을 만들어 게시판 주소로 돌려보냅니다.</li>
+      <li><b>게시판이 열림</b>게시판이 입장권을 확인하고 지운 뒤 화면을 엽니다.</li>
+    </ol>
+  </div>
+  <p class="flow-note">그 뒤에도 게시판은 요청마다 세션이 살아 있는지 확인합니다. 한 곳에서 로그아웃하거나 계정을 정지하면 모든 프로그램이 다음 요청에서 닫힙니다.</p>
+</div></section>
 
-  <section class="s">
-    <div class="in">
-      <h2>읽는 사람과 쓰는 사람을 나눕니다</h2>
-      <dl class="defs">
-        <div><dt>읽기 권한</dt><dd>게시판마다 누구나, 로그인한 회원, 교인 확인 회원, 지정한 사람만 중에서 고릅니다.</dd></div>
-        <div><dt>역할</dt><dd>편집자, 작성자, 열람자. 처음 오는 사람은 초대 링크로 역할을 받습니다.</dd></div>
-        <div><dt>로그인</dt><dd>통합 로그인 raju-auth 하나로 합니다. 게시판에는 자체 로그인이 없습니다.</dd></div>
-        <div><dt>사진 주소</dt><dd>임시 저장이나 휴지통에 있는 글의 사진은 주소를 알아도 열리지 않습니다.</dd></div>
-        <div><dt>본문</dt><dd>허용한 HTML 만 남기고 스크립트와 이벤트 속성은 지웁니다. 유튜브는 youtube-nocookie 로 보여 줍니다.</dd></div>
-        <div><dt>기록</dt><dd>게시판 만들기, 권한 바꾸기, 글 지우기를 관리 기록에 남깁니다.</dd></div>
-      </dl>
+<!-- ===================== 기능 ===================== -->
+<section id="features"><div class="wrap">
+  <div class="head">
+    <h2>교회에서 자주 하는 일을 기본으로</h2>
+    <p>따로 고르지 않아도 처음부터 이렇게 동작합니다.</p>
+  </div>
+  <div class="bento">
+    <div class="card">
+      <div class="vis"><div class="mini v-login"><div class="f"><svg class="i" aria-hidden="true"><use href="#i-at-sign"/></svg>아이디</div><div class="f"><svg class="i" aria-hidden="true"><use href="#i-lock"/></svg>비밀번호</div><div class="b">로그인</div></div></div>
+      <h3>로그인은 한 번 <span class="tag auth">로그인</span></h3>
+      <p>게시판, 교적, 재정 같은 프로그램이 한 계정과 한 번의 로그인을 함께 씁니다.</p>
     </div>
-  </section>
+    <div class="card">
+      <div class="vis"><div class="mini v-list">
+        <div><svg class="i" aria-hidden="true"><use href="#i-newspaper"/></svg>게시판<em class="ok">사용 중</em></div>
+        <div><svg class="i" aria-hidden="true"><use href="#i-users"/></svg>교적<em class="wait">신청함</em></div>
+        <div><svg class="i" aria-hidden="true"><use href="#i-wallet"/></svg>재정<em class="no">허가 없음</em></div>
+      </div></div>
+      <h3>프로그램마다 사용 허가 <span class="tag auth">로그인</span></h3>
+      <p>같은 계정이어도 게시판은 되고 재정은 안 되게 할 수 있습니다.</p>
+    </div>
+    <div class="card">
+      <div class="vis"><div class="v-lock"><span class="tile auth"><svg class="i" aria-hidden="true"><use href="#i-lock-keyhole"/></svg></span><div class="row"><span>수준 1</span><span class="on">수준 2</span><span>수준 3</span></div></div></div>
+      <h3>중요한 화면은 다시 확인 <span class="tag auth">로그인</span></h3>
+      <p>관리와 글쓰기 화면은 최근 8시간 안에 비밀번호를 입력했어야 열립니다.</p>
+    </div>
+    <div class="card">
+      <div class="vis"><div class="v-kinds">
+        <div><svg class="i" aria-hidden="true"><use href="#i-file-text"/></svg>일반</div><div><svg class="i" aria-hidden="true"><use href="#i-images"/></svg>갤러리</div><div><svg class="i" aria-hidden="true"><use href="#i-circle-play"/></svg>영상</div><div><svg class="i" aria-hidden="true"><use href="#i-paperclip"/></svg>자료실</div>
+      </div></div>
+      <h3>게시판 네 가지 <span class="tag board">게시판</span></h3>
+      <p>종류에 따라 글쓰기 화면과 목록 모양이 달라집니다. 게시판마다 읽기 권한과 역할을 따로 줍니다.</p>
+    </div>
+    <div class="card">
+      <div class="vis"><div class="v-photo">
+        <figure><div class="ph big"><img src="img/board/photo.webp" alt="" loading="lazy"></div><figcaption>보기용 1920</figcaption></figure>
+        <figure><div class="ph sm"><img src="img/board/photo.webp" alt="" loading="lazy"></div><figcaption>목록용 480</figcaption></figure>
+      </div></div>
+      <h3>사진은 WebP 두 장으로 <span class="tag board">게시판</span></h3>
+      <p>올린 사진을 보기용과 목록용으로 줄여 저장하고, 촬영 위치 정보는 지웁니다.</p>
+    </div>
+    <div class="card">
+      <div class="vis"><div class="mini v-pin">
+        <div><span class="pin"><svg class="i" aria-hidden="true"><use href="#i-pin"/></svg></span>12월 성탄 예배 안내</div>
+        <div>성탄 전야 예배 순서<em class="s">예약</em></div>
+        <div>새해 달력 안내<em>임시 저장</em></div>
+      </div></div>
+      <h3>예약 게시와 상단 고정 <span class="tag board">게시판</span></h3>
+      <p>정한 시각에 저절로 열리고, 고정은 기한을 정할 수 있습니다. 쓰는 중에는 저절로 저장됩니다.</p>
+    </div>
+    <div class="card">
+      <div class="vis"><div class="v-off">
+        <div class="apps-r"><span><svg class="i" aria-hidden="true"><use href="#i-newspaper"/></svg></span><span><svg class="i" aria-hidden="true"><use href="#i-users"/></svg></span><span><svg class="i" aria-hidden="true"><use href="#i-wallet"/></svg></span><span><svg class="i" aria-hidden="true"><use href="#i-building-2"/></svg></span></div>
+        <span class="st"><svg class="i" aria-hidden="true"><use href="#i-power"/></svg>모든 프로그램에서 로그아웃</span>
+      </div></div>
+      <h3>정지하면 모든 곳에서 바로 <span class="tag auth">로그인</span></h3>
+      <p>계정을 정지하거나 비밀번호를 바꾸면 각 프로그램이 다음 요청에서 닫힙니다.</p>
+    </div>
+    <div class="card">
+      <div class="vis"><div class="mini v-site">
+        <div class="sh">한빛마을교회<span><i>소개</i><i>예배</i><i>소식</i></span></div>
+        <div class="bd"><i></i><i></i><i></i></div>
+        <div class="sf">사이트 바닥글</div>
+      </div></div>
+      <h3>사이트의 틀 안에서 <span class="tag board">게시판</span></h3>
+      <p>머리글, 메뉴, 바닥글은 사이트의 것을 그대로 쓰고 포인트 색과 글꼴만 정합니다.</p>
+    </div>
+    <div class="card">
+      <div class="vis"><div class="mini v-trash">
+        <div class="h"><span><svg class="i" aria-hidden="true"><use href="#i-trash-2"/></svg> 휴지통</span><small>2개</small></div>
+        <div class="note">30일이 지나면 저절로 지워집니다</div>
+        <div class="acts"><span>되살리기</span><span>완전히 지우기</span></div>
+      </div></div>
+      <h3>지운 글은 휴지통으로 <span class="tag board">게시판</span></h3>
+      <p>되살리거나 여러 글을 한꺼번에 지웁니다. 저장공간 화면에서 쓰지 않는 파일도 찾습니다.</p>
+    </div>
+  </div>
+</div></section>
 
-  <section class="s alt" id="install">
-    <div class="in">
-      <div class="install">
-        <div>
-          <h2>설치는 파일을 올리고 화면을 따라가면 끝납니다</h2>
-          <ol class="steps">
-            <li><b>raju-auth 를 먼저 설치합니다</b><span>통합 로그인입니다. 같은 데이터베이스에 설치합니다.</span></li>
-            <li><b>server 폴더의 내용을 사이트의 /board 에 올립니다</b><span>FTP 로 복사하고 data 폴더에 쓰기 권한을 줍니다.</span></li>
-            <li><b>/board/install/ 을 엽니다</b><span>설치 열쇠와 데이터베이스 정보를 적으면 표와 기본 게시판이 만들어집니다.</span></li>
-            <li><b>/board/admin/ 에서 관리를 시작합니다</b><span>첫 글을 쓰고, 설정에서 포인트 색을 고릅니다.</span></li>
-          </ol>
-          <p class="req"><b>필요한 것</b> PHP 8.1 이상(pdo_mysql, gd 와 WebP, fileinfo, mbstring, dom), MariaDB 10.4 이상 또는 MySQL 8, Apache 와 .htaccess(mod_rewrite)<br><a href="manual.html#install">자세한 설치 순서는 매뉴얼에</a></p>
-        </div>
-        <figure class="shot">
-          <img src="img/i-board-1.webp" width="1100" height="1972" alt="raju-board 설치 화면. 환경 점검, 설치 열쇠, 데이터베이스, raju-auth, 올린 파일, 사이트 항목이 세로로 이어진다." loading="lazy">
-        </figure>
-      </div>
-    </div>
-  </section>
+<!-- ===================== 휴대폰 ===================== -->
+<section id="mobile"><div class="wrap">
+  <div class="head">
+    <h2>휴대폰에서도 같은 화면으로</h2>
+    <p>가입과 로그인, 게시판 읽기, 관리 화면까지 좁은 화면에 맞게 정리됩니다.</p>
+  </div>
+  <div class="phones">
+    <figure><div class="phone"><img src="img/auth/login-mobile.webp" width="1170" height="2340" alt="휴대폰에서 본 로그인 화면" loading="lazy"></div><figcaption><span class="tag auth">로그인</span></figcaption></figure>
+    <figure><div class="phone"><img src="img/board/m-gallery.webp" width="390" height="844" alt="휴대폰에서 본 갤러리 목록" loading="lazy"></div><figcaption><span class="tag board">갤러리</span></figcaption></figure>
+    <figure><div class="phone"><img src="img/board/m-post.webp" width="390" height="844" alt="휴대폰에서 본 글" loading="lazy"></div><figcaption><span class="tag board">글 보기</span></figcaption></figure>
+    <figure><div class="phone"><img src="img/board/m-admin.webp" width="390" height="844" alt="휴대폰에서 본 게시판 관리 화면" loading="lazy"></div><figcaption><span class="tag board">관리</span></figcaption></figure>
+  </div>
+</div></section>
 
-  <section class="s end">
-    <div class="in">
-      <h2>GNU AGPL-3.0 으로 공개합니다</h2>
-      <p class="sub">소스와 내려받을 파일은 GitHub 에 있습니다. 쓰다가 막히면 매뉴얼의 문제 해결을 먼저 보세요.</p>
-      <div class="acts">
-        <a class="btn primary" href="https://github.com/byraju-hub/raju-board/releases"><svg class="i"><use href="#dl"/></svg>내려받기</a>
-        <a class="btn" href="manual.html"><svg class="i"><use href="#book"/></svg>매뉴얼 읽기</a>
-      </div>
+<!-- ===================== 보안 ===================== -->
+<section id="security"><div class="wrap">
+  <div class="head">
+    <h2>보안은 처음부터 켜져 있습니다</h2>
+    <p>설정해야 하는 것이 아니라 기본으로 그렇게 동작하는 것들입니다.</p>
+  </div>
+  <dl class="safe">
+    <div><span class="tile auth"><svg class="i" aria-hidden="true"><use href="#i-hash"/></svg></span><dt>비밀번호는 해시만 저장</dt><dd>bcrypt 로 저장하고, 오래된 해시는 로그인할 때 새로 만듭니다.</dd></div>
+    <div><span class="tile auth"><svg class="i" aria-hidden="true"><use href="#i-timer"/></svg></span><dt>로그인 시도 제한</dt><dd>같은 아이디를 같은 곳에서 5번 틀리면 15분 막습니다.</dd></div>
+    <div><span class="tile auth"><svg class="i" aria-hidden="true"><use href="#i-globe-lock"/></svg></span><dt>https 와 안전한 쿠키</dt><dd>http 로 들어오면 https 로 보내고, 쿠키는 스크립트가 읽지 못하게 보냅니다.</dd></div>
+    <div><span class="tile auth"><svg class="i" aria-hidden="true"><use href="#i-file-key"/></svg></span><dt>설치도 아무나 못 함</dt><dd>두 프로그램 모두 서버 파일에 적힌 확인 코드를 넣어야 설치가 시작됩니다.</dd></div>
+    <div><span class="tile board"><svg class="i" aria-hidden="true"><use href="#i-eraser"/></svg></span><dt>본문은 허용한 것만</dt><dd>스크립트와 외부 iframe 은 지우고, 유튜브는 youtube-nocookie 로 바꿉니다.</dd></div>
+    <div><span class="tile board"><svg class="i" aria-hidden="true"><use href="#i-eye-off"/></svg></span><dt>게시 전 사진은 숨김</dt><dd>임시 저장, 휴지통, 비공개 게시판의 사진은 주소를 알아도 열리지 않습니다.</dd></div>
+    <div><span class="tile board"><svg class="i" aria-hidden="true"><use href="#i-folder-lock"/></svg></span><dt>올린 파일은 코드 밖에</dt><dd>사진과 첨부는 board 폴더 밖에 두고, php·html·svg 같은 형식은 받지 않습니다.</dd></div>
+    <div><span class="tile board"><svg class="i" aria-hidden="true"><use href="#i-history"/></svg></span><dt>관리 기록</dt><dd>게시판·역할 변경, 글 지우기와 되살리기를 누가 언제 했는지 남깁니다.</dd></div>
+  </dl>
+</div></section>
+
+<!-- ===================== 설치 ===================== -->
+<section id="install"><div class="wrap inst">
+  <div>
+    <div class="head">
+      <h2>올리고, 설치 화면을 따라가면 끝</h2>
+      <p>명령창은 필요 없습니다. FTP 로 파일을 올릴 수 있는 호스팅이면 됩니다.</p>
     </div>
-  </section>
+    <ol class="seq">
+      <li><b>raju-auth 올리기 <span class="tag auth">로그인</span></b><p>사이트의 <code>/auth</code> 에 올리고 <code>/auth/install/</code> 에서 데이터베이스와 최고관리자를 정합니다.</p></li>
+      <li><b>raju-board 올리기 <span class="tag board">게시판</span></b><p>사이트의 <code>/board</code> 에 올리고 <code>data</code> 폴더에 쓰기 권한을 줍니다.</p></li>
+      <li><b>게시판 설치 화면 <span class="tag board">게시판</span></b><p><code>/board/install/</code> 에서 raju-auth 와 같은 데이터베이스를 넣으면 로그인에 스스로 등록됩니다.</p></li>
+      <li><b>관리 화면에서 시작</b><p><code>/board/admin/</code> 에 최고관리자로 로그인해 포인트 색을 정하고 첫 글을 씁니다.</p></li>
+    </ol>
+    <p style="margin-top:12px"><a class="btn dark" href="manual.html#start"><svg class="i" aria-hidden="true"><use href="#i-book-open"/></svg>자세한 설치 순서</a></p>
+  </div>
+  <div>
+    <pre><code><span class="c"># 사이트 폴더</span>
+auth/      <span class="c"># raju-auth</span>
+  data/    <span class="c"># 쓰기 권한 707</span>
+board/     <span class="c"># raju-board</span>
+  admin/  api/  lib/  views/  install/
+  data/    <span class="c"># 쓰기 권한 707</span>
+attach/    <span class="c"># 사진과 첨부파일 (설치 화면이 만듦)</span></code></pre>
+    <p class="need">PHP 8.1 이상(pdo_mysql, gd 와 WebP, mbstring, fileinfo, openssl), MariaDB 10.4 이상 또는 MySQL 8, Apache 와 .htaccess.</p>
+  </div>
+</div></section>
+
+<!-- ===================== 다른 프로그램 ===================== -->
+<section id="apps"><div class="wrap">
+  <div class="head">
+    <h2>다른 프로그램도 같은 로그인으로</h2>
+    <p>raju-auth 의 연결 파일을 쓰는 프로그램은 설치할 때 스스로 등록되고, 같은 계정과 사용 허가를 씁니다.</p>
+  </div>
+  <div class="apps">
+    <div class="me"><svg class="i" aria-hidden="true"><use href="#i-newspaper"/></svg>게시판</div>
+    <div><svg class="i" aria-hidden="true"><use href="#i-users"/></svg>교적</div>
+    <div><svg class="i" aria-hidden="true"><use href="#i-wallet"/></svg>재정</div>
+    <div><svg class="i" aria-hidden="true"><use href="#i-building-2"/></svg>부서</div>
+    <div><svg class="i" aria-hidden="true"><use href="#i-book-open-text"/></svg>성경통독</div>
+  </div>
+  <p class="apps-note">새 프로그램을 붙이는 방법은 <a href="https://github.com/byraju-hub/raju-auth/blob/main/docs/CONNECTING.md" rel="noopener">CONNECTING.md</a> 에 있습니다.</p>
+</div></section>
+
+<!-- ===================== 내려받기 ===================== -->
+<section id="get"><div class="wrap">
+  <div class="head">
+    <h2>소스는 공개되어 있습니다</h2>
+    <p>본체는 GNU AGPL-3.0, 각 프로그램에 복사해 쓰는 로그인 연결 파일은 MIT 입니다.</p>
+  </div>
+  <div class="get">
+    <a href="https://github.com/byraju-hub/raju-auth/releases" rel="noopener"><span class="tile auth"><svg class="i" aria-hidden="true"><use href="#i-key-round"/></svg></span><div><b>raju-auth</b><span>통합 로그인. 먼저 설치합니다.</span></div><span class="go"><svg class="i" aria-hidden="true"><use href="#i-download"/></svg>내려받기</span></a>
+    <a href="https://github.com/byraju-hub/raju-board/releases" rel="noopener"><span class="tile board"><svg class="i" aria-hidden="true"><use href="#i-newspaper"/></svg></span><div><b>raju-board</b><span>게시판·갤러리. 관리 화면까지 만들어진 압축 파일입니다.</span></div><span class="go"><svg class="i" aria-hidden="true"><use href="#i-download"/></svg>내려받기</span></a>
+    <a href="manual.html"><span class="tile both"><svg class="i" aria-hidden="true"><use href="#i-book-open"/></svg></span><div><b>매뉴얼</b><span>설치부터 사용, 문제 해결까지 두 프로그램을 한 페이지에.</span></div><span class="go"><svg class="i" aria-hidden="true"><use href="#i-arrow-right"/></svg>읽기</span></a>
+  </div>
+</div></section>
+
 </main>
 
 <footer class="foot">
-  <div class="in">
-    <div><b>raju-board</b><p>교회 홈페이지를 위해 만든 게시판·갤러리 모듈.<br>제작 byraju</p></div>
-    <div><b>읽을 곳</b><a href="manual.html">매뉴얼</a><a href="manual.html#install">설치</a><a href="manual.html#trouble">문제 해결</a></div>
-    <div><b>소스</b><a href="https://github.com/byraju-hub/raju-board">raju-board</a><a href="https://github.com/byraju-hub/raju-auth">raju-auth (통합 로그인)</a></div>
+  <div class="wrap foot-in">
+    <div><a class="brand" href="./"><span class="mark" aria-hidden="true"><span class="a"><svg class="i" aria-hidden="true"><use href="#i-key-round"/></svg></span><span class="b"><svg class="i" aria-hidden="true"><use href="#i-pin"/></svg></span></span>raju<small>auth · board</small></a><p>교회 홈페이지를 위해 만든 통합 로그인과 게시판. 제작 byraju</p></div>
+    <div><b>읽을 곳</b><a href="manual.html#start">설치 순서</a><a href="manual.html#auth">raju-auth 매뉴얼</a><a href="manual.html#board">raju-board 매뉴얼</a><a href="manual.html#trouble">문제 해결</a></div>
+    <div><b>raju-auth</b><a href="https://github.com/byraju-hub/raju-auth" rel="noopener">소스</a><a href="https://github.com/byraju-hub/raju-auth/releases" rel="noopener">내려받기</a><a href="https://github.com/byraju-hub/raju-auth/blob/main/docs/CONNECTING.md" rel="noopener">프로그램 연결</a></div>
+    <div><b>raju-board</b><a href="https://github.com/byraju-hub/raju-board" rel="noopener">소스</a><a href="https://github.com/byraju-hub/raju-board/releases" rel="noopener">내려받기</a></div>
   </div>
+  <div class="wrap foot-end">본체 GNU AGPL-3.0 · 로그인 연결 파일 MIT · 아이콘 Lucide(ISC)</div>
 </footer>
 
-<script>
-  // 게시판 종류 탭: 화면이 서서히 바뀐다. 키보드는 ← → 로 옮긴다.
-  (function () {
-    var tabs = [].slice.call(document.querySelectorAll('#kindTabs [role="tab"]'));
-    var layers = [].slice.call(document.querySelectorAll('.swap .layer'));
-    var urls = ['notice', 'gallery', 'video', 'files'];
-    var notes = ['글과 본문 사진. 공지와 소식에 씁니다.', '사진 여러 장을 한꺼번에 올리고, 바둑판 목록으로 봅니다.', '유튜브 주소를 붙여 넣으면 대표 그림이 목록에 나옵니다.', '주보와 양식 같은 첨부파일 중심입니다.'];
-    function pick(i, focus) {
-      tabs.forEach(function (t, k) { t.setAttribute('aria-selected', k === i); t.tabIndex = k === i ? 0 : -1; });
-      layers.forEach(function (l, k) { l.classList.toggle('on', k === i); });
-      document.getElementById('kindUrl').textContent = 'hanbit.example/board/' + urls[i];
-      document.getElementById('kindNote').textContent = notes[i];
-      if (focus) tabs[i].focus();
-    }
-    tabs.forEach(function (t, i) {
-      t.addEventListener('click', function () { pick(i); });
-      t.addEventListener('keydown', function (e) {
-        if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { e.preventDefault(); pick((i + 1) % 4, true); }
-        if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { e.preventDefault(); pick((i + 3) % 4, true); }
-      });
-    });
-    pick(0);
-  })();
-</script>
+<script src="assets/site.js" defer></script>
 </body>
 </html>
