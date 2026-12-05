@@ -201,7 +201,7 @@
 <article>
   <div class="intro">
     <h1>raju 매뉴얼<span>설치부터 사용까지</span></h1>
-    <p>통합 로그인 raju-auth 와 게시판 raju-board 를 한 페이지에 정리했습니다. 처음이라면 시작하기부터 순서대로 읽으세요. 화면은 가짜 자료로 만든 시험 사이트(은혜교회, 한빛마을교회)에서 찍었습니다.</p>
+    <p>통합 로그인 raju-auth 와 게시판 raju-board 를 한 페이지에 정리했습니다. 처음이라면 시작하기부터 순서대로 읽으세요. 화면은 가짜 자료로 만든 시험 사이트 「샘플교회」에서 찍었습니다.</p>
     <details class="toc-m"><summary><svg class="i" aria-hidden="true"><use href="#i-list"/></svg>목차</summary><div>
       <b>시작하기</b><a href="#overview">두 프로그램의 관계</a><a href="#need">준비물</a><a href="#order">설치 순서</a>
       <b>raju-auth</b><a href="#auth-install">설치</a><a href="#auth-first">처음 해 둘 일</a><a href="#auth-users">가입과 로그인</a><a href="#auth-admin">관리자 사용법</a><a href="#auth-level">보안 수준</a><a href="#auth-update">새 버전 올리기</a><a href="#auth-connect">프로그램 연결</a>
@@ -269,17 +269,17 @@ attach/    <span class="c"># 게시판의 사진과 첨부파일. board 설치 �
 /auth/data/        <span class="c"># 쓰기 권한 707</span></code></pre></li>
       <li><b>설치 화면 열기</b>
         <p><code>https://사이트주소/auth/install/</code> 을 엽니다. 아무나 설치하지 못하도록 확인 코드 12자리를 묻습니다. 이 화면을 처음 열면 <code>/auth/data/install-code.txt</code> 가 만들어지니 FTP 로 열어 코드를 확인하세요.</p>
-        <figure class="shot narrow"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">example.org/auth/install/</span></div><img src="img/auth/install-1.webp" alt="설치 1단계. 서버의 확인 코드를 입력하는 칸과 환경 점검" width="1200" height="1825" loading="lazy"></div></figure></li>
+        <figure class="shot narrow"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">sample.example/auth/install/</span></div><img src="img/auth/install-1.webp" alt="설치 1단계. 서버의 확인 코드를 입력하는 칸과 환경 점검" width="1200" height="1825" loading="lazy"></div></figure></li>
       <li><b>환경과 데이터베이스</b>
         <p>PHP 버전과 확장, 쓰기 권한을 점검한 뒤 DB 접속 정보를 넣습니다. 카페24는 보통 접속 주소가 <code>localhost</code> 입니다. 표 앞글자는 기본값 <code>au_</code> 를 그대로 쓰는 것을 권합니다.</p>
-        <figure class="shot narrow"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">example.org/auth/install/</span></div><img src="img/auth/install-2.webp" alt="설치 2단계. 환경 점검 결과와 데이터베이스 접속 정보" width="1200" height="1955" loading="lazy"></div></figure></li>
+        <figure class="shot narrow"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">sample.example/auth/install/</span></div><img src="img/auth/install-2.webp" alt="설치 2단계. 환경 점검 결과와 데이터베이스 접속 정보" width="1200" height="1955" loading="lazy"></div></figure></li>
       <li><b>사이트와 최고관리자</b>
         <p>사이트 종류(개인·교회·회사·기관·기타)와 이름, 주소를 정하고 첫 최고관리자를 만듭니다. 교회는 화면 문구가 '교인', 나머지는 '구성원'입니다. 비밀번호는 8자 이상입니다.</p>
-        <figure class="shot narrow"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">example.org/auth/install/</span></div><img src="img/auth/install-3.webp" alt="설치 3단계. 사이트 종류, 이름, 최고관리자 정보" width="1200" height="2143" loading="lazy"></div></figure>
+        <figure class="shot narrow"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">sample.example/auth/install/</span></div><img src="img/auth/install-3.webp" alt="설치 3단계. 사이트 종류, 이름, 최고관리자 정보" width="1200" height="2143" loading="lazy"></div></figure>
         <div class="note"><svg class="i" aria-hidden="true"><use href="#i-info"/></svg><div>같은 DB 에 교적 프로그램이 이미 있으면 "교적 계정으로 시작"을 고를 수 있습니다. 교적 계정이 비밀번호째 옮겨지고 교적 최고관리자가 여기서도 최고관리자가 됩니다.</div></div></li>
       <li><b>설치 끝</b>
         <p>확인 코드 파일은 지워지고, 설치 화면은 더 이상 아무것도 바꾸지 않습니다. 최고관리자로 로그인해 봅니다.</p>
-        <figure class="shot narrow"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">example.org/auth/install/</span></div><img src="img/auth/install-4.webp" alt="설치 완료 화면" width="1200" height="1177" loading="lazy"></div></figure></li>
+        <figure class="shot narrow"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">sample.example/auth/install/</span></div><img src="img/auth/install-4.webp" alt="설치 완료 화면" width="1200" height="1177" loading="lazy"></div></figure></li>
     </ol>
   </section>
 
@@ -298,19 +298,19 @@ attach/    <span class="c"># 게시판의 사진과 첨부파일. board 설치 �
     <h2 class="s">가입과 로그인 <span class="tag auth">raju-auth</span></h2>
     <h3>가입</h3>
     <p>가입은 본인이 합니다. 아이디, 비밀번호, 이름만 있으면 되고 연락처와 이메일은 선택입니다. "교인입니다"를 고르면 교인 확인 요청이 계정 담당에게 갑니다.</p>
-    <figure class="shot narrow"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">example.org/auth/signup</span></div><img src="img/auth/signup.webp" alt="가입 화면. 아이디, 비밀번호, 이름, 연락처, 이메일, 교인 확인 요청" width="1200" height="2325" loading="lazy"></div></figure>
+    <figure class="shot narrow"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">sample.example/auth/signup</span></div><img src="img/auth/signup.webp" alt="가입 화면. 아이디, 비밀번호, 이름, 연락처, 이메일, 교인 확인 요청" width="1200" height="2325" loading="lazy"></div></figure>
     <p>가입 즉시 사용으로 정한 프로그램은 바로 열립니다. 업무 프로그램은 가입한 뒤 첫 화면에서 <b>사용 신청</b>을 눌러 담당자의 허가를 받습니다.</p>
 
     <h3>로그인</h3>
     <p>아이디와 비밀번호를 넣습니다. 로그인 상태 유지(기본 30일)는 보안 수준 1 프로그램에만 적용됩니다. 비밀번호를 연달아 틀리면 15분 동안 막힙니다.</p>
-    <figure class="shot narrow"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">example.org/auth/login</span></div><img src="img/auth/login.webp" alt="로그인 화면" width="1200" height="1481" loading="lazy"></div></figure>
+    <figure class="shot narrow"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">sample.example/auth/login</span></div><img src="img/auth/login.webp" alt="로그인 화면" width="1200" height="1481" loading="lazy"></div></figure>
     <p>게시판에서 넘어왔다면 로그인 뒤 바로 게시판으로 돌아갑니다. 이미 로그인한 브라우저는 누구나 보는 게시판에도 로그인된 상태로 들어갑니다.</p>
 
     <h3>첫 화면과 내 정보</h3>
     <p>첫 화면에는 허가받은 프로그램만 보입니다. 아래 <b>사용 신청</b>에서 업무 프로그램 허가를 요청하고 상태를 봅니다.</p>
-    <figure class="shot"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">example.org/auth/</span></div><img src="img/auth/home-user.webp" alt="일반 사용자의 첫 화면. 내 프로그램 목록과 사용 신청" width="1600" height="1014" loading="lazy"></div></figure>
+    <figure class="shot"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">sample.example/auth/</span></div><img src="img/auth/home-user.webp" alt="일반 사용자의 첫 화면. 내 프로그램 목록과 사용 신청" width="1600" height="1014" loading="lazy"></div></figure>
     <p>교인 확인을 아직 요청하지 않았다면 첫 화면 위에 안내가 나타납니다. <b>내 정보</b>에서는 이름·연락처·이메일을 고치고, 비밀번호를 바꾸고, 로그인한 기기를 보고 다른 기기를 로그아웃시킵니다.</p>
-    <figure class="shot"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">example.org/auth/me</span></div><img src="img/auth/me.webp" alt="내 정보 화면" width="1600" height="1774" loading="lazy"></div></figure>
+    <figure class="shot"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">sample.example/auth/me</span></div><img src="img/auth/me.webp" alt="내 정보 화면" width="1600" height="1774" loading="lazy"></div></figure>
   </section>
 
   <section id="auth-admin">
@@ -319,41 +319,41 @@ attach/    <span class="c"># 게시판의 사진과 첨부파일. board 설치 �
 
     <h3>계정과 교인 확인</h3>
     <p>계정 목록은 <b>교인 확인 요청</b>, <b>사용 신청</b>, <b>관리 역할</b>, <b>정지</b>로 나눠 보고, 이름·아이디·전화·이메일로 찾습니다.</p>
-    <figure class="shot"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">example.org/auth/admin/accounts</span></div><img src="img/auth/admin-accounts.webp" alt="계정 목록. 교인 확인 요청과 사용 신청 탭에 개수가 표시된다" width="1600" height="1095" loading="lazy"></div></figure>
+    <figure class="shot"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">sample.example/auth/admin/accounts</span></div><img src="img/auth/admin-accounts.webp" alt="계정 목록. 교인 확인 요청과 사용 신청 탭에 개수가 표시된다" width="1600" height="1095" loading="lazy"></div></figure>
     <p>계정을 열면 교인 확인 요청이 보입니다. 본인인지 확인한 뒤 같은 DB 의 교적에서 이름으로 찾아 <b>교인하고 연결</b>합니다. 같은 이름이 둘이면 생년월일과 전화 끝자리로 구별하세요. 교적이 없는 사이트는 <b>연결하지 않고 교인 확인</b>만 합니다.</p>
-    <figure class="shot"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">example.org/auth/admin/account?id=4</span></div><img src="img/auth/admin-account-member.webp" alt="계정 상세. 교인 확인 요청 아래에 같은 이름의 교적 후보가 보인다" width="1600" height="2387" loading="lazy"></div></figure>
+    <figure class="shot"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">sample.example/auth/admin/account?id=4</span></div><img src="img/auth/admin-account-member.webp" alt="계정 상세. 교인 확인 요청 아래에 같은 이름의 교적 후보가 보인다" width="1600" height="2387" loading="lazy"></div></figure>
     <div class="note warn"><svg class="i" aria-hidden="true"><use href="#i-triangle-alert"/></svg><div>임시 비밀번호는 비밀번호를 잊은 사람에게 발급합니다. 발급하면 그 계정의 모든 로그인이 끝나고, 본인은 다음 로그인 때 새 비밀번호를 정해야 합니다. 프로그램 책임자의 비밀번호는 최고관리자만 초기화할 수 있습니다.</div></div>
 
     <h3>프로그램 사용 허가</h3>
     <p>계정 상세의 <b>프로그램 사용 허가</b>에서 프로그램마다 허가, 정지, 책임자 지정을 합니다. 책임자는 그 프로그램의 사용 허가를 직접 다룹니다. 「게시판」의 책임자는 raju-board 의 게시판 관리자가 됩니다.</p>
-    <figure class="shot"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">example.org/auth/admin/account?id=3</span></div><img src="img/auth/admin-account-grants.webp" alt="프로그램 사용 허가 목록" width="1600" height="659" loading="lazy"></div></figure>
+    <figure class="shot"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">sample.example/auth/admin/account?id=3</span></div><img src="img/auth/admin-account-grants.webp" alt="프로그램 사용 허가 목록" width="1600" height="659" loading="lazy"></div></figure>
 
     <h3>프로그램 설정</h3>
     <p><b>프로그램</b> 메뉴에서 프로그램마다 필요한 <b>보안 수준</b>, <b>가입한 사람</b>의 처리 방식(가입 즉시 사용, 담당자 허가, 본인 전용), 순서, 사용 여부를 정합니다. 프로그램은 설치할 때 스스로 등록되니 직접 추가할 일은 없습니다. <b>초대 링크</b>도 여기서 만듭니다.</p>
-    <figure class="shot"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">example.org/auth/admin/apps</span></div><img src="img/auth/admin-apps.webp" alt="프로그램 설정 목록. 프로그램마다 보안 수준과 가입 방식" width="1600" height="2229" loading="lazy"></div></figure>
+    <figure class="shot"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">sample.example/auth/admin/apps</span></div><img src="img/auth/admin-apps.webp" alt="프로그램 설정 목록. 프로그램마다 보안 수준과 가입 방식" width="1600" height="2229" loading="lazy"></div></figure>
 
     <h3 id="a-settings">사이트 설정</h3>
     <p>최고관리자만 열 수 있습니다.</p>
     <h4>사이트와 가입</h4>
     <p>사이트 종류와 이름, 사이트 주소, 가입 방식(열림, 승인, 닫힘)을 정합니다. <b>사이트 주소</b>는 이메일 링크와 돌아갈 주소에 쓰이므로 정확해야 합니다.</p>
-    <figure class="shot"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">example.org/auth/admin/settings</span></div><img src="img/auth/set-site.webp" alt="사이트 설정의 사이트와 가입 구역" width="1600" height="899" loading="lazy"></div></figure>
+    <figure class="shot"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">sample.example/auth/admin/settings</span></div><img src="img/auth/set-site.webp" alt="사이트 설정의 사이트와 가입 구역" width="1600" height="899" loading="lazy"></div></figure>
     <h4>글꼴</h4>
     <p>기본은 기기 글꼴이라 외부 접속이 없습니다. Pretendard, 본고딕, 나눔, IBM Plex, 고운 같은 SIL 오픈 폰트를 고르면 방문자의 브라우저가 jsDelivr 에서 글꼴을 받아옵니다.</p>
-    <figure class="shot"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">example.org/auth/admin/settings</span></div><img src="img/auth/set-font.webp" alt="글꼴 선택 목록" width="1600" height="1404" loading="lazy"></div></figure>
+    <figure class="shot"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">sample.example/auth/admin/settings</span></div><img src="img/auth/set-font.webp" alt="글꼴 선택 목록" width="1600" height="1404" loading="lazy"></div></figure>
     <h4>로그인과 보안 수준</h4>
     <p>로그인 유지 기간, 수준 2 의 재확인 시간(기본 8시간)과 쉬는 시간(기본 30분)을 바꿉니다.</p>
-    <figure class="shot"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">example.org/auth/admin/settings</span></div><img src="img/auth/set-security.webp" alt="로그인과 보안 수준 설정" width="1600" height="600" loading="lazy"></div></figure>
+    <figure class="shot"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">sample.example/auth/admin/settings</span></div><img src="img/auth/set-security.webp" alt="로그인과 보안 수준 설정" width="1600" height="600" loading="lazy"></div></figure>
     <h4>메일, 체험 계정, 방문 기록</h4>
     <ul>
       <li><b>메일</b>은 기본 꺼짐입니다. 켜면 이메일 확인과 비밀번호 재설정 링크(30분, 한 번만)가 나옵니다. 꺼져 있으면 비밀번호 분실은 담당자의 임시 비밀번호로 처리합니다.</li>
       <li><b>체험 계정</b>은 데모 사이트용입니다. 실제 교인 자료가 있는 사이트에서는 켜지 않습니다.</li>
       <li><b>방문 기록</b>에는 통계 스크립트(.js) 주소를 적습니다. 비워 두면 아무것도 불러오지 않습니다.</li>
     </ul>
-    <figure class="shot"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">example.org/auth/admin/settings</span></div><img src="img/auth/set-mail.webp" alt="메일 설정" width="1600" height="576" loading="lazy"></div></figure>
+    <figure class="shot"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">sample.example/auth/admin/settings</span></div><img src="img/auth/set-mail.webp" alt="메일 설정" width="1600" height="576" loading="lazy"></div></figure>
 
     <h3>기록</h3>
     <p>로그인, 실패, 가입, 교인 확인, 사용 허가, 정지, 임시 비밀번호, 설정 변경이 시각과 IP 와 함께 남습니다.</p>
-    <figure class="shot"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">example.org/auth/admin/log</span></div><img src="img/auth/admin-log.webp" alt="기록 목록" width="1600" height="1427" loading="lazy"></div></figure>
+    <figure class="shot"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">sample.example/auth/admin/log</span></div><img src="img/auth/admin-log.webp" alt="기록 목록" width="1600" height="1427" loading="lazy"></div></figure>
   </section>
 
   <section id="auth-level">
@@ -365,7 +365,7 @@ attach/    <span class="c"># 게시판의 사진과 첨부파일. board 설치 �
       <tr><th>3 · 인증 앱</th><td>아직 준비 중이라 지금은 2와 같게 동작합니다.</td></tr>
     </table>
     <p>수준을 채우지 못하면 비밀번호 재확인 화면이 나오고, 확인하면 하던 화면으로 돌아갑니다.</p>
-    <figure class="shot"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">example.org/auth/login?level=2</span></div><img src="img/auth/reauth.webp" alt="비밀번호 재확인 화면" width="1600" height="790" loading="lazy"></div></figure>
+    <figure class="shot"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">sample.example/auth/login?level=2</span></div><img src="img/auth/reauth.webp" alt="비밀번호 재확인 화면" width="1600" height="790" loading="lazy"></div></figure>
   </section>
 
   <section id="auth-update">
@@ -376,8 +376,8 @@ attach/    <span class="c"># 게시판의 사진과 첨부파일. board 설치 �
       <li><b>새 버전 적용</b><p>여러 번 눌러도 안전하고, 자료는 지워지지 않습니다.</p></li>
     </ol>
     <div class="pair2">
-      <figure class="shot"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">example.org/auth/update</span></div><img src="img/auth/update.webp" alt="새 버전 적용 안내 화면" width="1600" height="611" loading="lazy"></div></figure>
-      <figure class="shot"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">example.org/auth/update</span></div><img src="img/auth/update-done.webp" alt="새 버전 적용이 끝난 화면" width="1600" height="631" loading="lazy"></div></figure>
+      <figure class="shot"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">sample.example/auth/update</span></div><img src="img/auth/update.webp" alt="새 버전 적용 안내 화면" width="1600" height="611" loading="lazy"></div></figure>
+      <figure class="shot"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">sample.example/auth/update</span></div><img src="img/auth/update-done.webp" alt="새 버전 적용이 끝난 화면" width="1600" height="631" loading="lazy"></div></figure>
     </div>
     <div class="note"><svg class="i" aria-hidden="true"><use href="#i-info"/></svg><div>구조 변경이 없는 버전은 저절로 맞춰지니 이 화면이 나오지 않습니다. 올리기 전에 DB 를 백업해 두면 가장 안전합니다.</div></div>
   </section>
@@ -405,7 +405,7 @@ attach/    <span class="c"># 게시판의 사진과 첨부파일. board 설치 �
   index.php  api/  admin/  install/  lib/  views/  assets/  migrations/
   data/      <span class="c"># 쓰기 권한 707. 설치하면 config.php 가 생깁니다</span></code></pre></li>
       <li><b>설치 화면</b><p><code>https://사이트/board/install/</code> 을 열고 위에서부터 채웁니다.</p>
-        <figure class="shot narrow"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">hanbit.example/board/install/</span></div><img src="img/board/i-board-1.webp" width="1100" height="1972" alt="raju-board 설치 화면. 환경 점검, 설치 열쇠, 데이터베이스, raju-auth, 올린 파일, 사이트" loading="lazy"></div></figure>
+        <figure class="shot narrow"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">sample.example/board/install/</span></div><img src="img/board/i-board-1.webp" width="1100" height="1972" alt="raju-board 설치 화면. 환경 점검, 설치 열쇠, 데이터베이스, raju-auth, 올린 파일, 사이트" loading="lazy"></div></figure>
         <table>
           <tr><th>환경 점검</th><td>체크 표시가 모두 있어야 합니다. 빠진 확장은 호스팅 관리 화면의 PHP 설정에서 켜거나 고객센터에 요청합니다.</td></tr>
           <tr><th>설치 열쇠</th><td>FTP 로 <code>board/data/install-key.txt</code> 를 열어 안의 글자를 넣습니다.</td></tr>
@@ -415,7 +415,7 @@ attach/    <span class="c"># 게시판의 사진과 첨부파일. board 설치 �
           <tr><th>사이트</th><td>이름은 나중에 [설정]에서 바꿀 수 있습니다. 「기본 게시판 만들기」를 켜 두면 공지, 사진, 영상, 자료실을 만듭니다.</td></tr>
         </table></li>
       <li><b>설치 끝</b><p>표(<code>rb_</code>)를 만들고, raju-auth 에 「게시판」 프로그램으로 등록하고, <code>attach</code> 폴더와 보호 파일을 만듭니다.</p>
-        <figure class="shot"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">hanbit.example/board/install/</span></div><img src="img/board/i-board-2.webp" width="1100" height="400" alt="설치를 마쳤습니다 화면" loading="lazy"></div></figure></li>
+        <figure class="shot"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">sample.example/board/install/</span></div><img src="img/board/i-board-2.webp" width="1100" height="400" alt="설치를 마쳤습니다 화면" loading="lazy"></div></figure></li>
       <li><b>관리 화면 열기</b><p><code>https://사이트/board/admin/</code> 을 열면 raju-auth 로그인으로 갔다가 돌아옵니다. 관리 화면은 보안 수준 2 라서 최근에 비밀번호를 확인하지 않았으면 한 번 더 묻습니다.</p></li>
     </ol>
     <h3>설치가 잘 됐는지 확인</h3>
@@ -430,7 +430,7 @@ attach/    <span class="c"># 게시판의 사진과 첨부파일. board 설치 �
   <section id="board-first">
     <h2 class="s">처음 설정 <span class="tag board">raju-board</span></h2>
     <p>관리 화면 위쪽의 [설정]에서 사이트에 맞게 정하고 맨 아래 [저장]을 누릅니다.</p>
-    <figure class="shot narrow"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">hanbit.example/board/admin/#/settings</span></div><img src="img/board/a-settings.webp" width="1360" height="2389" alt="설정 화면 전체. 일반, 포인트 색, 글꼴, 저장 공간과 올리기, 사진" loading="lazy"></div></figure>
+    <figure class="shot narrow"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">sample.example/board/admin/#/settings</span></div><img src="img/board/a-settings.webp" width="1360" height="2389" alt="설정 화면 전체. 일반, 포인트 색, 글꼴, 저장 공간과 올리기, 사진" loading="lazy"></div></figure>
     <table>
       <tr><th>일반</th><td><b>사이트 이름</b>은 게시판 화면의 제목 끝과 카카오톡 미리보기에 쓰입니다. <b>휴지통 보관 기간</b>(기본 30일)이 지난 글은 사진·첨부와 함께 저절로 지워집니다.</td></tr>
       <tr><th>포인트 색</th><td>버튼, 상단 고정 표시, 지금 보는 메뉴와 쪽 번호에 쓰는 색 하나입니다. 밝은 색이면 글자로 쓸 때 저절로 조금 어둡게 바꿉니다.</td></tr>
@@ -444,9 +444,9 @@ attach/    <span class="c"># 게시판의 사진과 첨부파일. board 설치 �
   <section id="boards">
     <h2 class="s">게시판 만들기 <span class="tag board">raju-board</span></h2>
     <p>위쪽 메뉴의 [게시판]에서 만들고 고칩니다. 게시판 관리자(raju-auth 의 최고관리자와 「게시판」 책임자)만 할 수 있습니다.</p>
-    <figure class="shot"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">hanbit.example/board/admin/#/boards</span></div><img src="img/board/a-boards.webp" width="1360" height="860" alt="게시판 목록. 이름, 종류, 읽기, 글 수, 순서" loading="lazy"></div></figure>
+    <figure class="shot"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">sample.example/board/admin/#/boards</span></div><img src="img/board/a-boards.webp" width="1360" height="860" alt="게시판 목록. 이름, 종류, 읽기, 글 수, 순서" loading="lazy"></div></figure>
     <h3>기본 설정</h3>
-    <figure class="shot"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">hanbit.example/board/admin/#/boards/1</span></div><img src="img/board/a-board-edit.webp" width="1360" height="1850" alt="게시판 설정 화면. 기본 설정과 역할" loading="lazy"></div></figure>
+    <figure class="shot"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">sample.example/board/admin/#/boards/1</span></div><img src="img/board/a-board-edit.webp" width="1360" height="1850" alt="게시판 설정 화면. 기본 설정과 역할" loading="lazy"></div></figure>
     <table>
       <tr><th>이름·주소</th><td>주소는 영문 소문자로 시작하고 영문·숫자·<code>-</code> 만 씁니다. <code>notice</code> 면 <code>/board/notice</code> 로 열립니다.</td></tr>
       <tr><th>종류</th><td>일반(글과 본문 사진), 갤러리(사진 여러 장, 바둑판 목록), 영상(유튜브), 자료실(첨부파일 중심). <b>글이 있으면(휴지통 포함) 종류를 바꿀 수 없습니다.</b></td></tr>
@@ -477,7 +477,7 @@ attach/    <span class="c"># 게시판의 사진과 첨부파일. board 설치 �
   <section id="writing">
     <h2 class="s">글쓰기 <span class="tag board">raju-board</span></h2>
     <p>관리 화면의 [새 글]이나 사이트 게시판 목록의 [글쓰기]로 씁니다. 두 곳에서 같은 편집기가 열립니다.</p>
-    <figure class="shot"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">hanbit.example/board/admin/#/p/12</span></div><img src="img/board/a-editor.webp" width="1360" height="860" alt="글 고치기 화면. 왼쪽에 제목과 편집기, 오른쪽에 저장과 게시 설정" loading="lazy"></div></figure>
+    <figure class="shot"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">sample.example/board/admin/#/p/12</span></div><img src="img/board/a-editor.webp" width="1360" height="860" alt="글 고치기 화면. 왼쪽에 제목과 편집기, 오른쪽에 저장과 게시 설정" loading="lazy"></div></figure>
     <h3>본문</h3>
     <ul>
       <li>문단 모양, 굵게, 기울임, 밑줄, 취소선, 정렬, 글머리·번호 목록, 인용, 구분선, 링크</li>
@@ -502,24 +502,24 @@ attach/    <span class="c"># 게시판의 사진과 첨부파일. board 설치 �
     </ul>
     <h3>갤러리, 영상, 자료실</h3>
     <p><b>갤러리</b>는 [사진 올리기]로 여러 장을 고르고, 사진마다 설명을 적고, 순서를 바꾸고, 하나를 [대표로] 정합니다.</p>
-    <figure class="shot"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">hanbit.example/board/admin/#/p/20</span></div><img src="img/board/a-editor-gallery.webp" width="1360" height="1623" alt="갤러리 글 고치기 화면. 사진 네 장과 설명, 대표 사진" loading="lazy"></div></figure>
+    <figure class="shot"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">sample.example/board/admin/#/p/20</span></div><img src="img/board/a-editor-gallery.webp" width="1360" height="1623" alt="갤러리 글 고치기 화면. 사진 네 장과 설명, 대표 사진" loading="lazy"></div></figure>
     <p><b>영상</b>은 유튜브 주소를 붙여 넣으면 제목을 채웁니다(가져오지 못하면 직접 적습니다). 방문자에게는 youtube-nocookie 로 보여 줍니다. <b>첨부파일</b>은 어느 종류의 글에든 [파일 첨부]로 붙이고, 허용한 형식과 크기만 올라갑니다.</p>
     <h3>사이트 안에서 쓰기</h3>
     <p>사이트 게시판의 [글쓰기]를 누르면 사이트 머리글·바닥글 안에서 같은 편집기가 열립니다.</p>
-    <figure class="shot"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">hanbit.example/board/notice/write/12</span></div><img src="img/board/v-write.webp" width="1280" height="900" alt="사이트 머리글 아래에 열린 글 고치기 화면" loading="lazy"></div></figure>
+    <figure class="shot"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">sample.example/board/notice/write/12</span></div><img src="img/board/v-write.webp" width="1280" height="900" alt="사이트 머리글 아래에 열린 글 고치기 화면" loading="lazy"></div></figure>
   </section>
 
   <section id="manage">
     <h2 class="s">글 관리와 휴지통 <span class="tag board">raju-board</span></h2>
     <p>위쪽 메뉴의 [글]에서 모든 글을 모아 봅니다. 게시판 관리자는 모든 글을, 그 밖의 사람은 권한이 있는 게시판의 글을 봅니다.</p>
-    <figure class="shot"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">hanbit.example/board/admin/</span></div><img src="img/board/a-posts.webp" width="1360" height="860" alt="모든 글 목록. 예약, 임시 저장 표시와 상단 고정 표시" loading="lazy"></div></figure>
+    <figure class="shot"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">sample.example/board/admin/</span></div><img src="img/board/a-posts.webp" width="1360" height="860" alt="모든 글 목록. 예약, 임시 저장 표시와 상단 고정 표시" loading="lazy"></div></figure>
     <ul>
       <li>게시판을 고르고, 탭으로 전체·게시됨·예약·임시 저장·휴지통을 나눠 보고, 제목이나 글쓴이로 찾습니다.</li>
       <li>[새 글]을 누르면 쓸 게시판을 고릅니다.</li>
     </ul>
     <h3>휴지통</h3>
     <p>지운 글은 휴지통으로 가고, 보관 기간(기본 30일)이 지나면 사진·첨부와 함께 저절로 지워집니다.</p>
-    <figure class="shot"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">hanbit.example/board/admin/</span></div><img src="img/board/a-trash.webp" width="1360" height="860" alt="휴지통 탭에서 두 글을 골라 되살리기와 완전히 지우기 버튼이 나온 화면" loading="lazy"></div></figure>
+    <figure class="shot"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">sample.example/board/admin/</span></div><img src="img/board/a-trash.webp" width="1360" height="860" alt="휴지통 탭에서 두 글을 골라 되살리기와 완전히 지우기 버튼이 나온 화면" loading="lazy"></div></figure>
     <ul>
       <li><b>되살리기</b>: 지우기 전 상태(게시 또는 임시 저장)로 돌아옵니다.</li>
       <li><b>완전히 지우기</b>: 되돌릴 수 없습니다. 편집자 이상만 할 수 있습니다.</li>
@@ -539,7 +539,7 @@ attach/    <span class="c"># 게시판의 사진과 첨부파일. board 설치 �
       <figure class="shot"><div class="window"><img src="img/board/v-files.webp" width="1280" height="800" alt="자료실 목록" loading="lazy"></div><figcaption>자료실. 제목과 날짜 중심입니다.</figcaption></figure>
     </div>
     <h3>글 보기</h3>
-    <figure class="shot"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">hanbit.example/board/notice/1</span></div><img src="img/board/v-post.webp" width="1280" height="1200" alt="글 보기 화면" loading="lazy"></div></figure>
+    <figure class="shot"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">sample.example/board/notice/1</span></div><img src="img/board/v-post.webp" width="1280" height="1200" alt="글 보기 화면" loading="lazy"></div></figure>
     <p>제목 아래에 글쓴이, 게시 시각, 조회수가 보이고, 글 아래에 첨부파일, 이전 글·다음 글, [목록], 권한이 있으면 [고치기]가 있습니다.</p>
     <h3>휴대폰에서</h3>
     <div class="phones3">
@@ -571,14 +571,14 @@ attach/    <span class="c"># 게시판의 사진과 첨부파일. board 설치 �
 
   <section id="storage">
     <h2 class="s">저장공간과 기록 <span class="tag board">raju-board</span></h2>
-    <figure class="shot"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">hanbit.example/board/admin/#/storage</span></div><img src="img/board/a-storage.webp" width="1360" height="860" alt="저장공간 화면" loading="lazy"></div></figure>
+    <figure class="shot"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">sample.example/board/admin/#/storage</span></div><img src="img/board/a-storage.webp" width="1360" height="860" alt="저장공간 화면" loading="lazy"></div></figure>
     <ul>
       <li><b>사용량</b>: 전체, 종류별, 게시판별 크기. 80%, 95% 에서 경고가 뜨고 98% 가 되면 올리기를 막습니다.</li>
       <li><b>큰 파일</b>: 큰 순서로 보면서 필요 없는 파일을 지웁니다.</li>
       <li><b>정리</b>: 본문에서 쓰지 않는 사진, 기록 없는 파일, 파일 없는 기록을 [찾기]로 찾습니다. 찾기만 하고 바로 지우지 않으며, 지우기 직전에 서버가 다시 확인합니다.</li>
     </ul>
     <p>[기록]에서 게시판 만들기·고치기·지우기, 역할 변경, 초대 링크, 글 지우기·되살리기·완전히 지우기를 누가 언제 했는지 봅니다.</p>
-    <figure class="shot"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">hanbit.example/board/admin/#/log</span></div><img src="img/board/a-log.webp" width="1360" height="860" alt="관리 기록 화면" loading="lazy"></div></figure>
+    <figure class="shot"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">sample.example/board/admin/#/log</span></div><img src="img/board/a-log.webp" width="1360" height="860" alt="관리 기록 화면" loading="lazy"></div></figure>
   </section>
 
   <section id="site">
@@ -679,7 +679,7 @@ foreach (rb_latest_photos('gallery', 8) as $p) {
     <div><b>raju-auth</b><a href="https://github.com/byraju-hub/raju-auth" rel="noopener">소스</a><a href="https://github.com/byraju-hub/raju-auth/releases" rel="noopener">내려받기</a></div>
     <div><b>raju-board</b><a href="https://github.com/byraju-hub/raju-board" rel="noopener">소스</a><a href="https://github.com/byraju-hub/raju-board/releases" rel="noopener">내려받기</a></div>
   </div>
-  <div class="wrap foot-end">본체 GNU AGPL-3.0 · 로그인 연결 파일 MIT · 아이콘 Lucide(ISC)</div>
+  <div class="wrap foot-end">&copy; 2026 byraju with Claude. Licensed under AGPL-3.0 · 로그인 연결 파일 MIT · 아이콘 Lucide(ISC)</div>
 </footer>
 
 <script src="assets/site.js" defer></script>
