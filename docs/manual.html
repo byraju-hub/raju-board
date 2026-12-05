@@ -1,0 +1,566 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>raju-board 매뉴얼 · 설치부터 사용까지</title>
+<meta name="description" content="raju-board 의 설치, 처음 설정, 게시판 만들기, 글쓰기, 관리, 사이트에 붙이기, 문제 해결을 화면과 함께 설명합니다.">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@500;600&display=swap">
+<link rel="stylesheet" href="assets/site.css">
+<style>
+  .wrap { max-width: var(--page); margin: 0 auto; padding: 0 24px; display: grid; grid-template-columns: 248px minmax(0, 1fr); gap: 72px; }
+
+  /* ---------- 목차 ---------- */
+  .toc { position: sticky; top: 68px; align-self: start; height: calc(100vh - 68px); overflow-y: auto; padding: 40px 0 40px; font-size: 15px; scrollbar-width: thin; }
+  .toc b { display: block; margin: 24px 0 6px; font-size: 13px; font-weight: 600; color: var(--muted); }
+  .toc b:first-child { margin-top: 0; }
+  .toc a { position: relative; display: block; padding: 5px 0 5px 22px; color: var(--ink-2); text-decoration: none; line-height: 1.5; transition: color 0.15s ease; }
+  .toc a svg { position: absolute; left: 0; top: 9px; width: 13px; height: 13px; color: var(--accent); opacity: 0; transform: rotate(35deg) scale(0.8); transition: opacity 0.16s var(--ease-out), transform 0.16s var(--ease-out); }
+  .toc a.on { color: var(--ink); font-weight: 600; }
+  .toc a.on svg { opacity: 1; transform: rotate(35deg) scale(1); }
+  @media (hover: hover) and (pointer: fine) { .toc a:hover { color: var(--ink); } }
+  .toc-m { display: none; }
+
+  /* ---------- 본문 ---------- */
+  article { padding: 56px 0 120px; min-width: 0; max-width: 780px; }
+  article > header h1 { margin: 0; font-size: clamp(32px, 4.4vw, 46px); line-height: 1.25; }
+  article > header p { margin: 20px 0 0; font-size: 18px; color: var(--ink-2); max-width: 36em; }
+  article section { padding-top: 72px; }
+  article h2 { margin: 0 0 8px; font-size: 30px; line-height: 1.35; padding-bottom: 16px; border-bottom: 1px solid var(--line); }
+  article h3 { margin: 48px 0 0; font-size: 20px; line-height: 1.45; }
+  article h4 { margin: 28px 0 0; font-size: 17px; }
+  article p { margin: 14px 0 0; }
+  article ul, article ol { margin: 14px 0 0; padding-left: 1.3em; }
+  article li { margin: 5px 0; padding-left: 4px; }
+  article li::marker { color: var(--muted); }
+  article .shot { margin: 28px 0 0; }
+  article .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 28px; }
+  article .pair .shot { margin: 0; }
+  article .phones2 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 28px; max-width: 640px; }
+  .lead { font-size: 18px; color: var(--ink-2); }
+
+  table { width: 100%; border-collapse: collapse; margin: 22px 0 0; font-size: 15.5px; line-height: 1.6; }
+  th, td { padding: 12px 14px 12px 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+  th { font-weight: 600; color: var(--ink); white-space: nowrap; }
+  table tr:first-child > * { border-top: 1px solid var(--line); }
+  article .shot.tall { max-width: 540px; }
+  td { color: var(--ink-2); }
+  td code { white-space: nowrap; }
+
+  .note { margin: 24px 0 0; padding: 16px 18px; background: var(--white); border: 1px solid var(--line); border-radius: var(--r-m); font-size: 16px; line-height: 1.7; color: var(--ink-2); }
+  .note > b:first-child { color: var(--ink); font-weight: 600; margin-right: 6px; }
+  .note.warn { background: #fbf3ea; border-color: #ecd8bf; }
+  .note p { margin: 8px 0 0; }
+
+  .steps { list-style: none; counter-reset: st; padding: 0; margin: 20px 0 0; }
+  .steps > li { counter-increment: st; position: relative; padding: 0 0 22px 48px; margin: 0; }
+  .steps > li::before { content: counter(st); position: absolute; left: 0; top: 1px; width: 30px; height: 30px; border: 1px solid var(--line); border-radius: 50%; display: grid; place-items: center; font: 500 14px/1 var(--sans); background: var(--white); }
+  .steps > li::after { content: ""; position: absolute; left: 15px; top: 36px; bottom: 6px; width: 1px; background: var(--line); }
+  .steps > li:last-child::after { display: none; }
+  .steps > li > b { display: block; font-weight: 600; }
+  .steps > li > p { margin: 4px 0 0; }
+
+  details.qa { border-top: 1px solid var(--line); padding: 0; margin: 0; }
+  details.qa:last-of-type { border-bottom: 1px solid var(--line); }
+  details.qa summary { cursor: pointer; list-style: none; padding: 18px 28px 18px 0; font-weight: 600; position: relative; line-height: 1.55; }
+  details.qa summary::-webkit-details-marker { display: none; }
+  details.qa summary::after { content: ""; position: absolute; right: 4px; top: 26px; width: 8px; height: 8px; border-right: 1.5px solid var(--ink-2); border-bottom: 1.5px solid var(--ink-2); transform: rotate(45deg); transition: transform 0.2s var(--ease-out); }
+  details.qa[open] summary::after { transform: rotate(-135deg); top: 30px; }
+  details.qa > div { padding: 0 0 20px; color: var(--ink-2); }
+  details.qa > div p:first-child { margin-top: 0; }
+  .qas { margin-top: 24px; }
+
+  @media (max-width: 960px) {
+    .wrap { grid-template-columns: 1fr; gap: 0; padding: 0 16px; }
+    .toc { display: none; }
+    .toc-m { display: block; margin-top: 16px; border: 1px solid var(--line); border-radius: var(--r-m); background: var(--white); }
+    .toc-m summary { cursor: pointer; padding: 14px 16px; font-weight: 600; list-style: none; }
+    .toc-m summary::-webkit-details-marker { display: none; }
+    .toc-m div { padding: 0 16px 14px; display: grid; }
+    .toc-m a { padding: 7px 0; color: var(--ink-2); text-decoration: none; }
+    .toc-m b { margin-top: 10px; font-size: 13px; color: var(--muted); }
+    article { padding-top: 32px; }
+    article section { padding-top: 56px; }
+    article h2 { font-size: 26px; }
+    article .pair { grid-template-columns: 1fr; }
+    .phones2 { grid-template-columns: repeat(3, 1fr); }
+    th { white-space: normal; }
+  }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="pin" viewBox="0 0 24 24"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></symbol>
+</svg>
+
+<header class="top">
+  <div class="in">
+    <a class="logo" href="./"><svg class="i"><use href="#pin"/></svg>raju-board</a>
+    <nav aria-label="주 메뉴">
+      <a href="./">소개</a>
+      <a href="manual.html" aria-current="page">매뉴얼</a>
+      <a class="btn primary sm go" href="https://github.com/byraju-hub/raju-board/releases">내려받기</a>
+    </nav>
+  </div>
+</header>
+
+<div class="wrap">
+  <aside class="toc" aria-label="목차" id="toc">
+    <b>시작하기</b>
+    <a href="#before"><svg class="i"><use href="#pin"/></svg>시작하기 전에</a>
+    <a href="#install"><svg class="i"><use href="#pin"/></svg>설치</a>
+    <a href="#first"><svg class="i"><use href="#pin"/></svg>처음 설정</a>
+    <b>게시판과 글</b>
+    <a href="#boards"><svg class="i"><use href="#pin"/></svg>게시판 만들기</a>
+    <a href="#writing"><svg class="i"><use href="#pin"/></svg>글쓰기</a>
+    <a href="#manage"><svg class="i"><use href="#pin"/></svg>글 관리와 휴지통</a>
+    <a href="#visitor"><svg class="i"><use href="#pin"/></svg>방문자 화면</a>
+    <b>운영</b>
+    <a href="#files"><svg class="i"><use href="#pin"/></svg>사진과 파일</a>
+    <a href="#storage"><svg class="i"><use href="#pin"/></svg>저장공간과 기록</a>
+    <a href="#site"><svg class="i"><use href="#pin"/></svg>사이트에 붙이기</a>
+    <a href="#update"><svg class="i"><use href="#pin"/></svg>새 버전 올리기</a>
+    <a href="#trouble"><svg class="i"><use href="#pin"/></svg>문제 해결</a>
+  </aside>
+
+  <article>
+    <header>
+      <h1>raju-board 매뉴얼</h1>
+      <p>설치부터 글쓰기, 관리, 사이트에 붙이기까지 순서대로 설명합니다. 그림은 가상의 교회 「한빛마을교회」의 시험 사이트에서 찍었습니다.</p>
+      <details class="toc-m"><summary>목차 열기</summary><div>
+        <a href="#before">시작하기 전에</a><a href="#install">설치</a><a href="#first">처음 설정</a>
+        <a href="#boards">게시판 만들기</a><a href="#writing">글쓰기</a><a href="#manage">글 관리와 휴지통</a><a href="#visitor">방문자 화면</a>
+        <a href="#files">사진과 파일</a><a href="#storage">저장공간과 기록</a><a href="#site">사이트에 붙이기</a><a href="#update">새 버전 올리기</a><a href="#trouble">문제 해결</a>
+      </div></details>
+    </header>
+
+    <!-- ===================== 시작하기 전에 ===================== -->
+    <section id="before">
+      <h2>시작하기 전에</h2>
+      <p class="lead">raju-board 는 홈페이지에 붙여 쓰는 게시판·갤러리 모듈입니다. 글을 읽고 쓰는 화면은 있지만 로그인 화면은 따로 없습니다. 로그인은 통합 로그인 <b>raju-auth</b> 가 맡습니다.</p>
+
+      <h3>필요한 것</h3>
+      <table>
+        <tr><th>PHP</th><td>8.1 이상(8.4 에서 시험). pdo_mysql, gd 와 WebP, fileinfo, mbstring, dom 이 켜져 있어야 합니다. curl(유튜브 영상 제목)과 exif(사진 회전)는 있으면 좋습니다.</td></tr>
+        <tr><th>데이터베이스</th><td>MariaDB 10.4 이상 또는 MySQL 8. raju-auth 와 <b>같은 데이터베이스</b>를 씁니다.</td></tr>
+        <tr><th>웹서버</th><td>Apache 와 <code>.htaccess</code>(mod_rewrite). 카페24 같은 일반 웹호스팅이면 됩니다.</td></tr>
+        <tr><th>올리는 도구</th><td>FTP 또는 SFTP 프로그램. 서버에 Composer 나 Node 는 필요 없습니다.</td></tr>
+      </table>
+
+      <h3>이 매뉴얼에서 쓰는 말</h3>
+      <table>
+        <tr><th>게시판</th><td>글을 모아 두는 곳입니다. 종류는 일반, 갤러리, 영상, 자료실 네 가지이고 게시판마다 읽기 권한과 역할이 따로 있습니다.</td></tr>
+        <tr><th>글의 상태</th><td><b>게시됨</b>(방문자에게 보임), <b>예약</b>(정한 시각에 열림), <b>임시 저장</b>(나만 봄), <b>휴지통</b>(지운 글, 기한이 지나면 저절로 완전히 지워짐).</td></tr>
+        <tr><th>관리자</th><td>raju-auth 의 최고관리자와, raju-auth 관리 화면에서 「게시판」 책임자로 지정한 사람입니다.</td></tr>
+        <tr><th>역할</th><td>게시판마다 사람에게 주는 권한입니다. 편집자, 작성자, 열람자가 있습니다.</td></tr>
+      </table>
+    </section>
+
+    <!-- ===================== 설치 ===================== -->
+    <section id="install">
+      <h2>설치</h2>
+      <p class="lead">raju-auth 를 먼저 설치하고, 같은 데이터베이스에 raju-board 를 설치합니다. 각 설치 화면이 단계마다 확인해 주므로 순서만 지키면 됩니다.</p>
+
+      <div class="note"><b>준비물</b>사이트 주소(https 권장), FTP 접속 정보, 데이터베이스 이름·아이디·비밀번호(호스팅 관리 화면에서 만듭니다).</div>
+
+      <h3 id="i-download">1. 내려받기</h3>
+      <p><a href="https://github.com/byraju-hub/raju-board/releases">Releases</a> 에서 <code>raju-board-버전.zip</code> 을 받아 풉니다. 관리 화면까지 만들어져 있고, 풀면 나오는 <code>board</code> 폴더가 서버에 올릴 폴더입니다. raju-auth 도 같은 방식으로 받습니다.</p>
+
+      <h3 id="i-auth">2. raju-auth 설치</h3>
+      <p>raju-auth 폴더를 사이트의 <code>/auth</code> 에 올리고 <code>https://사이트/auth/install/</code> 을 엽니다.</p>
+      <ol class="steps">
+        <li><b>환경 점검과 설치 확인 코드</b>
+          <p>PHP 와 확장이 맞는지 보여 줍니다. 아무나 설치하지 못하도록 코드를 묻는데, FTP 로 <code>auth/data/install-code.txt</code> 를 열어 안의 12글자를 적습니다. 이 화면을 열면 파일이 만들어집니다.</p>
+          <figure class="shot tall"><img src="img/i-auth-1.webp" width="900" height="1000" alt="raju-auth 설치 첫 화면. 환경 점검 표와 설치 확인 코드 입력칸." loading="lazy"></figure></li>
+        <li><b>데이터베이스</b>
+          <p>호스팅에서 받은 접속 주소(카페24는 보통 <code>localhost</code>), 데이터베이스 이름, 아이디, 비밀번호를 적습니다. 표 이름 앞글자는 기본 <code>au_</code> 입니다. 같은 앞글자의 표가 이미 있으면 덮어쓰지 않고 멈춥니다.</p>
+          <figure class="shot tall"><img src="img/i-auth-2.webp" width="900" height="1000" alt="raju-auth 데이터베이스 입력 화면." loading="lazy"></figure></li>
+        <li><b>사이트와 최고관리자</b>
+          <p>사이트 종류와 이름, 최고관리자의 이름·아이디·비밀번호(8자 이상)를 적고 [설치하기]를 누릅니다.</p>
+          <figure class="shot tall"><img src="img/i-auth-3.webp" width="900" height="1088" alt="raju-auth 사이트와 최고관리자 입력 화면." loading="lazy"></figure></li>
+        <li><b>설치가 끝났습니다</b>
+          <p>[로그인하러 가기]로 최고관리자로 한 번 로그인해 봅니다.</p>
+          <figure class="shot"><img src="img/i-auth-4.webp" width="1100" height="420" alt="raju-auth 설치 완료 화면." loading="lazy"></figure></li>
+      </ol>
+
+      <h3 id="i-upload">3. raju-board 올리기</h3>
+      <ol>
+        <li><code>board</code> 폴더의 내용을 사이트의 <code>/board</code> 에 올립니다.</li>
+        <li><code>/board/data</code> 폴더에 쓰기 권한을 줍니다(707). 설치하면 이 안에 설정 파일이 생깁니다.</li>
+        <li>사이트 폴더 옆에 사진과 첨부파일을 둘 <code>attach</code> 폴더를 만들 수 있어야 합니다. 설치 화면이 만들어 주지만, 쓰기 권한이 없으면 직접 만들어 권한을 주세요.</li>
+      </ol>
+      <pre><code>사이트 폴더
+├─ auth/        raju-auth
+├─ board/       raju-board (여기에 올립니다)
+│   ├─ index.php  api/  admin/  install/  lib/  views/  assets/  migrations/
+│   └─ data/      쓰기 권한 707, 설치하면 config.php 가 생깁니다
+└─ attach/      사진과 첨부파일 (설치 화면이 만듭니다)</code></pre>
+
+      <h3 id="i-run">4. raju-board 설치 화면</h3>
+      <p><code>https://사이트/board/install/</code> 을 엽니다.</p>
+      <figure class="shot tall"><img src="img/i-board-1.webp" width="1100" height="1972" alt="raju-board 설치 화면. 환경 점검, 설치 열쇠, 데이터베이스, raju-auth, 올린 파일, 사이트 항목." loading="lazy"><figcaption>설치 화면 전체. 위에서부터 차례로 채웁니다.</figcaption></figure>
+      <table>
+        <tr><th>환경 점검</th><td>체크 표시가 모두 있어야 합니다. 빠진 확장이 있으면 호스팅 관리 화면에서 PHP 설정을 바꾸거나 고객센터에 요청합니다.</td></tr>
+        <tr><th>설치 열쇠</th><td>FTP 로 <code>board/data/install-key.txt</code> 를 열어 안의 글자를 넣습니다. 서버 파일을 만질 수 있는 사람만 설치하게 하는 장치입니다.</td></tr>
+        <tr><th>데이터베이스</th><td><b>raju-auth 와 같은 데이터베이스</b>의 접속 정보를 넣습니다.</td></tr>
+        <tr><th>raju-auth</th><td>표 앞글자(raju-auth 설치 때 쓴 것, 기본 <code>au_</code>)와 주소(기본 <code>/auth</code>)를 넣습니다. raju-auth 를 찾지 못하면 설치하지 않습니다.</td></tr>
+        <tr><th>올린 파일</th><td>저장 폴더는 <b>board 폴더 밖</b>이어야 합니다(안이면 거절합니다). 웹 주소는 그 폴더가 웹에서 열리는 주소이며 보통 <code>/attach</code> 입니다.</td></tr>
+        <tr><th>사이트 이름</th><td>사이트 틀을 연결하지 않았을 때 기본 화면 제목에 쓰입니다. 나중에 [설정]에서 바꿉니다.</td></tr>
+        <tr><th>기본 게시판 만들기</th><td>공지, 사진, 영상, 자료실을 만듭니다. 체크한 채로 두는 것을 권합니다.</td></tr>
+      </table>
+      <p>[설치하기]를 누르면 표(<code>rb_</code> 로 시작)를 만들고, raju-auth 에 「게시판」 프로그램으로 등록하고, <code>attach</code> 폴더와 보호 파일을 만듭니다.</p>
+      <figure class="shot"><img src="img/i-board-2.webp" width="1100" height="400" alt="설치를 마쳤습니다 화면." loading="lazy"></figure>
+
+      <h3 id="i-login">5. 로그인하고 관리 화면 열기</h3>
+      <p><code>https://사이트/board/admin/</code> 을 열면 통합 로그인 화면으로 갑니다. raju-auth 의 최고관리자로 로그인합니다.</p>
+      <figure class="shot"><img src="img/i-login.webp" width="1000" height="760" alt="통합 로그인 화면." loading="lazy"></figure>
+      <div class="note"><b>비밀번호를 다시 묻는 이유</b>관리 화면과 글쓰기 화면은 보안 수준 2 입니다. 최근에 비밀번호를 확인하지 않았거나 한동안 쓰지 않으면 확인 화면으로 보냈다가, 확인하면 하던 화면으로 돌아옵니다.</div>
+
+      <h3 id="i-check">6. 설치가 잘 됐는지 확인</h3>
+      <ul>
+        <li><code>https://사이트/board/</code> 에 게시판 목록이 보이는가</li>
+        <li>관리 화면에서 글을 하나 써서 게시하고, 로그아웃한 브라우저에서도 보이는가</li>
+        <li>사진을 올려 목록과 글에 나오는가</li>
+        <li><code>/board/data/config.php</code> 와 <code>/board/lib/db.php</code> 가 열리지 않고 403 이 나오는가 (열리면 .htaccess 가 적용되지 않은 것입니다)</li>
+      </ul>
+    </section>
+
+    <!-- ===================== 처음 설정 ===================== -->
+    <section id="first">
+      <h2>처음 설정</h2>
+      <p class="lead">위쪽 메뉴의 [설정]에서 사이트에 맞게 정합니다. 바꾼 뒤 맨 아래 [저장]을 누릅니다.</p>
+      <figure class="shot"><img src="img/a-settings.webp" width="1360" height="2389" alt="설정 화면. 일반, 포인트 색, 글꼴, 저장 공간과 올리기, 사진 항목이 세로로 이어진다." loading="lazy"><figcaption>설정 화면 전체</figcaption></figure>
+      <table>
+        <tr><th>일반</th><td><b>사이트 이름</b>은 게시판 화면의 제목 끝과 카카오톡 미리보기에 쓰입니다. <b>휴지통 보관 기간</b>(기본 30일)이 지난 글은 사진·첨부와 함께 저절로 지워집니다.</td></tr>
+        <tr><th>포인트 색</th><td>버튼, 상단 고정 표시, 지금 보는 메뉴와 쪽 번호에 쓰는 색 하나입니다. 교회 사이트의 대표 색을 넣으세요. 밝은 색이면 글자로 쓸 때 저절로 조금 어둡게 바꿔 읽기 쉽게 합니다.</td></tr>
+        <tr><th>글꼴</th><td>방문자 화면의 게시판 글자 전체와 글쓰기 편집기 본문에 쓰는 글꼴입니다. 「기기 기본 글꼴」과 「사이트 글꼴 따르기」는 아무것도 내려받지 않습니다. 그 밖에 무료 웹폰트 여덟 가지(Pretendard, Noto Sans KR, 나눔고딕, IBM Plex Sans KR, 고운돋움, Noto Serif KR, 나눔명조, 고운바탕)가 있고, 모두 교회·상업용으로도 쓸 수 있는 SIL 오픈 폰트 라이선스입니다.</td></tr>
+        <tr><th>저장 공간과 올리기</th><td><b>전체 저장 공간</b>이 차면 더 올리지 못하게 막습니다(호스팅 용량보다 작게). <b>한 파일 최대 크기</b>는 서버 PHP 설정과 비교해 작은 값이 실제 한도로 표시됩니다. <b>첨부할 수 있는 파일 형식</b>은 쉼표로 나눠 적고, php, html, svg, js 같은 형식은 보안 때문에 넣을 수 없습니다.</td></tr>
+        <tr><th>사진</th><td>올린 사진은 WebP 두 장(보기용·목록용)으로 줄여 저장하고 원본은 남기지 않습니다. 보기용·목록용 긴 변과 화질을 정합니다. 바꾼 값은 앞으로 올리는 사진부터 적용됩니다.</td></tr>
+        <tr><th>다른 사이트의 사진</th><td>「본문에 다른 사이트의 사진 주소도 넣을 수 있게 하기」를 끄면 이 게시판에 올린 사진만 본문에 남습니다. 다른 사이트의 사진은 그 사이트가 지우거나 바꾸면 글에서도 사라지거나 바뀝니다. 켜 둬도 그 사이트에 우리 주소를 알리지 않습니다.</td></tr>
+      </table>
+    </section>
+
+    <!-- ===================== 게시판 만들기 ===================== -->
+    <section id="boards">
+      <h2>게시판 만들기</h2>
+      <p class="lead">위쪽 메뉴의 [게시판]에서 게시판을 만들고 고칩니다. 관리자만 할 수 있습니다.</p>
+      <figure class="shot"><img src="img/a-boards.webp" width="1360" height="860" alt="게시판 목록. 이름, 종류, 읽기, 글 수, 순서가 보인다." loading="lazy"><figcaption>게시판 목록. 순서가 작은 게시판이 사이트의 게시판 목록에서 먼저 보입니다.</figcaption></figure>
+
+      <h3>기본 설정</h3>
+      <p>목록에서 게시판을 누르거나 [게시판 만들기]를 누르면 설정 화면이 열립니다.</p>
+      <figure class="shot"><img src="img/a-board-edit.webp" width="1360" height="1850" alt="게시판 설정 화면. 기본 설정과 역할 두 구역." loading="lazy"></figure>
+      <table>
+        <tr><th>이름·주소</th><td>주소는 영문 소문자로 시작하고 영문·숫자·<code>-</code> 만 씁니다. 주소가 <code>notice</code> 면 <code>/board/notice</code> 로 열립니다.</td></tr>
+        <tr><th>종류</th><td>일반(글과 본문 사진), 갤러리(사진 여러 장, 바둑판 목록), 영상(유튜브 영상, 대표 그림 목록), 자료실(첨부파일 중심). <b>글이 있으면(휴지통 포함) 종류를 바꿀 수 없습니다.</b></td></tr>
+        <tr><th>설명·아이콘</th><td>게시판 목록과 게시판 제목 아래에 보입니다. 아이콘은 직접 고르지 않으면 종류에 따른 기본을 씁니다.</td></tr>
+        <tr><th>한 쪽에 보일 글 수, 순서</th><td>목록의 쪽당 글 수와 게시판 목록에서의 순서입니다. 작을수록 앞에 보입니다.</td></tr>
+        <tr><th>사용함, 글쓴이·조회수 보이기</th><td>사용함을 끄면 방문자에게 숨깁니다. 글쓴이와 조회수는 목록과 글에서 감출 수 있습니다.</td></tr>
+        <tr><th>게시판 지우기</th><td>글이 하나라도 남아 있으면(휴지통 포함) 지울 수 없습니다.</td></tr>
+      </table>
+
+      <h3>읽기 권한</h3>
+      <table>
+        <tr><th>누구나</th><td>로그인하지 않은 방문자도 읽습니다. 메인 화면의 최근 글에도 나오고, 사이트맵과 RSS 에도 들어갑니다.</td></tr>
+        <tr><th>로그인한 회원</th><td>통합 로그인을 한 사람이면 누구나 읽습니다.</td></tr>
+        <tr><th>교인 확인 회원</th><td>교인으로 확인된 회원만 읽습니다.</td></tr>
+        <tr><th>지정한 사람만</th><td>역할(열람자 이상)을 준 사람만 읽는 비공개 게시판입니다.</td></tr>
+      </table>
+      <div class="note"><b>알아두기</b>누구나 읽는 게시판에서도 <b>임시 저장이나 휴지통에 있는 글의 사진</b>은 주소를 알아도 열리지 않습니다. 게시한 글의 사진만 바로 열립니다. 자세한 내용은 <a href="#files">사진과 파일</a>에 있습니다.</div>
+
+      <h3>역할과 사람 더하기</h3>
+      <table>
+        <tr><th>편집자</th><td>그 게시판의 모든 글을 고치고, 상단 고정과 완전히 지우기, 글쓴이 이름 바꾸기를 할 수 있습니다.</td></tr>
+        <tr><th>작성자</th><td>글을 쓰고 자기 글을 고칠 수 있습니다.</td></tr>
+        <tr><th>열람자</th><td>「지정한 사람만」 게시판을 읽을 수 있습니다.</td></tr>
+      </table>
+      <p>관리자는 모든 게시판을 다룹니다. 그 밖의 사람은 여기서 역할을 받아야 글을 쓸 수 있습니다.</p>
+      <ul>
+        <li><b>사람 더하기</b>: 이름이나 아이디로 찾아 역할을 고릅니다. 게시판에 한 번 이상 들어온 사람만 찾을 수 있습니다.</li>
+        <li><b>초대 링크</b>: 처음 오는 사람에게는 역할, 기한(일), 인원(명)을 정해 [링크 만들기]를 누르고 보냅니다. 링크로 통합 로그인에 가입하거나 로그인하면 역할을 받습니다. 초대 링크로 들어온 계정은 교인 확인도 함께 되니 교인에게만 보내세요.</li>
+      </ul>
+    </section>
+
+    <!-- ===================== 글쓰기 ===================== -->
+    <section id="writing">
+      <h2>글쓰기</h2>
+      <p class="lead">글은 관리 화면의 [새 글]이나, 사이트의 게시판 목록에서 [글쓰기]를 눌러 씁니다. 관리 화면과 사이트 안, 두 곳에서 같은 편집기가 열립니다.</p>
+
+      <h3>편집기 화면</h3>
+      <figure class="shot"><img src="img/a-editor.webp" width="1360" height="860" alt="글 고치기 화면. 왼쪽에 제목과 편집기 도구 막대, 오른쪽에 저장, 게시 내리기, 미리 보기, 게시 시각, 상단 고정, 글쓴이 이름." loading="lazy"></figure>
+      <h4>본문</h4>
+      <ul>
+        <li>문단 모양(본문, 큰 제목 등), 굵게, 기울임, 밑줄, 취소선, 왼쪽·가운데·오른쪽 정렬</li>
+        <li>글머리 목록, 번호 목록, 인용, 구분선, 링크</li>
+        <li>사진 넣기, 유튜브 넣기. 사진은 붙여 넣거나 끌어다 놓아도 됩니다.</li>
+      </ul>
+      <div class="note warn"><b>한글·워드에서 복사할 때</b>한글(HWP)이나 워드에서 붙여 넣은 사진은 저장되지 않습니다. 저장할 때 몇 장이 빠졌는지 알려 주니, 사진은 편집기의 [사진 넣기]로 올려 주세요.</div>
+
+      <h4>오른쪽 칸</h4>
+      <table>
+        <tr><th>게시하기·저장</th><td>새 글은 [게시하기]와 [임시 저장] 두 버튼이 나옵니다. 이미 게시한 글은 [저장]과 [게시 내리기]가 나오고, 게시를 내리면 임시 저장 상태로 돌아가 방문자에게 보이지 않습니다.</td></tr>
+        <tr><th>미리 보기</th><td>방문자 화면에서 어떻게 보일지 먼저 봅니다.</td></tr>
+        <tr><th>게시 시각, 예약 게시</th><td>「예약 게시」를 켜고 시각을 정하면 그때까지 숨겨졌다가 저절로 열립니다. 목록에는 「예약」 표시가 붙습니다.</td></tr>
+        <tr><th>상단 고정</th><td>게시판 편집자만 쓸 수 있습니다. 고정 기한을 정하면 그날까지만 고정되고, 비우면 직접 풀 때까지 고정됩니다.</td></tr>
+        <tr><th>글쓴이 이름</th><td>편집자는 「교육부」처럼 이름을 바꿔 올릴 수 있습니다.</td></tr>
+        <tr><th>휴지통으로</th><td>글을 휴지통으로 보냅니다. 아무것도 쓰지 않은 글이면 「빈 글 지우기」로 바뀝니다.</td></tr>
+      </table>
+
+      <h3>저절로 저장과 보호</h3>
+      <ul>
+        <li><b>임시 저장 글</b>은 고치는 대로 저절로 저장됩니다.</li>
+        <li>저장하지 못한 내용은 이 브라우저에 남아 있다가, 다시 열면 「되살릴까요?」 하고 묻습니다.</li>
+        <li>다른 창이나 다른 사람이 먼저 저장했으면 덮어쓰지 않고 알려 줍니다. 「내 내용으로 덮어쓰기」와 「최신 글 불러오기」 중에서 고릅니다.</li>
+        <li><b>아무것도 쓰지 않고 나온 새 글</b>은 저절로 지워집니다(제목, 본문, 사진, 영상, 첨부가 모두 비어 있고 한 번도 게시하지 않은 글).</li>
+      </ul>
+
+      <h3>갤러리 글</h3>
+      <p>[사진 올리기]로 여러 장을 한꺼번에 고르거나 끌어다 놓습니다. 사진마다 설명을 적고, 화살표로 순서를 바꾸고, 하나를 [대표로] 정합니다. 대표 사진이 목록의 대표 그림이 됩니다. 갤러리 글의 본문은 「설명」 칸에 씁니다.</p>
+      <figure class="shot"><img src="img/a-editor-gallery.webp" width="1360" height="1623" alt="갤러리 글 고치기 화면. 사진 네 장과 설명 칸, 대표 사진 표시." loading="lazy"></figure>
+
+      <h3>영상 글</h3>
+      <p>유튜브 주소를 붙여 넣으면 영상 정보를 확인하고 제목을 채웁니다. 서버가 가져오지 못하면 제목을 직접 적습니다. 영상 게시판의 글은 유튜브 주소가 있어야 게시할 수 있고, 방문자에게는 youtube-nocookie 로 보여 줍니다.</p>
+
+      <h3>자료실 글과 첨부파일</h3>
+      <p>어느 종류의 글에든 [파일 첨부]로 파일을 붙일 수 있습니다. 허용한 형식만, 정한 크기 이하만 올라가며, 방문자는 글 아래 첨부파일 목록에서 내려받고, 내려받은 수가 기록됩니다.</p>
+
+      <h3>사이트 안에서 쓰기</h3>
+      <p>사이트의 게시판 목록에서 [글쓰기]를 누르면 <b>사이트 머리글·바닥글 안에서</b> 같은 편집기가 열립니다. 글쓰기 화면은 사이트 화면 하나로 스크롤됩니다.</p>
+      <figure class="shot"><img src="img/v-write.webp" width="1280" height="900" alt="사이트 머리글 아래에 열린 글 고치기 화면." loading="lazy"></figure>
+    </section>
+
+    <!-- ===================== 글 관리 ===================== -->
+    <section id="manage">
+      <h2>글 관리와 휴지통</h2>
+      <p class="lead">위쪽 메뉴의 [글]이 모든 글을 모아 보는 화면입니다. 관리자는 모든 글을, 그 밖의 사람은 자기에게 권한이 있는 게시판의 글을 봅니다.</p>
+      <figure class="shot"><img src="img/a-posts.webp" width="1360" height="860" alt="모든 글 목록. 예약, 임시 저장 표시와 상단 고정 표시." loading="lazy"></figure>
+      <ul>
+        <li>위의 선택 상자로 게시판을 고르고, 탭으로 <b>전체, 게시됨, 예약, 임시 저장, 휴지통</b>을 나눠 보고, 오른쪽 칸에서 제목이나 글쓴이로 찾습니다.</li>
+        <li>제목 옆에 「예약」, 「임시 저장」 표시와 상단 고정 핀이 붙습니다.</li>
+        <li>[새 글]을 누르면 쓸 게시판을 고릅니다.</li>
+      </ul>
+
+      <h3>휴지통</h3>
+      <p>글을 지우면 바로 사라지지 않고 휴지통으로 갑니다. 설정한 기간(기본 30일)이 지나면 사진·첨부와 함께 저절로 지워집니다.</p>
+      <figure class="shot"><img src="img/a-trash.webp" width="1360" height="860" alt="휴지통 탭에서 두 글을 골랐을 때 되살리기와 완전히 지우기 버튼이 위에 나온 화면." loading="lazy"></figure>
+      <ul>
+        <li><b>되살리기</b>: 지우기 전 상태(게시 또는 임시 저장)로 돌아옵니다.</li>
+        <li><b>완전히 지우기</b>: 되돌릴 수 없고 사진·첨부도 함께 지워집니다. 게시판 편집자 이상만 할 수 있습니다.</li>
+        <li><b>여러 글 한꺼번에</b>: 왼쪽 상자로 글을 고르면(맨 위 상자는 이 쪽의 글 모두) 위에 「○개를 골랐습니다」와 일괄 버튼이 나옵니다. 편집자가 아닌 게시판의 글은 일괄 완전히 지우기에서 빠집니다.</li>
+        <li><b>휴지통 비우기</b>: 관리자는 아무것도 고르지 않았을 때 나타나는 [휴지통 비우기]로 전부 지울 수 있습니다.</li>
+      </ul>
+      <div class="note warn"><b>주의</b>휴지통에 있는 글은 고치거나 파일을 올릴 수 없습니다. 되살린 뒤에 고치세요.</div>
+    </section>
+
+    <!-- ===================== 방문자 화면 ===================== -->
+    <section id="visitor">
+      <h2>방문자 화면</h2>
+      <p class="lead">방문자 화면은 사이트의 머리글·메뉴·바닥글 안에서 열립니다. 게시판 종류마다 목록 모양이 다릅니다.</p>
+
+      <h3>게시판 목록과 글 목록</h3>
+      <figure class="shot"><img src="img/v-home.webp" width="1280" height="800" alt="게시판 목록 화면. 게시판 이름과 설명이 세로로 놓여 있다." loading="lazy"><figcaption><code>/board/</code> 읽을 수 있는 게시판이 순서대로 나옵니다.</figcaption></figure>
+      <div class="pair">
+        <figure class="shot"><img src="img/v-list.webp" width="1280" height="800" alt="일반 게시판 목록. 상단 고정 글이 맨 위에 있다." loading="lazy"><figcaption>일반 게시판. 상단 고정 글이 맨 위에 옵니다.</figcaption></figure>
+        <figure class="shot"><img src="img/v-gallery.webp" width="1280" height="800" alt="갤러리 게시판 목록." loading="lazy"><figcaption>갤러리. 대표 사진이 바둑판 모양으로 놓입니다.</figcaption></figure>
+        <figure class="shot"><img src="img/v-video.webp" width="1280" height="800" alt="영상 게시판 목록." loading="lazy"><figcaption>영상. 영상의 대표 그림이 놓입니다.</figcaption></figure>
+        <figure class="shot"><img src="img/v-files.webp" width="1280" height="800" alt="자료실 목록." loading="lazy"><figcaption>자료실. 제목과 날짜 중심입니다.</figcaption></figure>
+      </div>
+      <p>목록 위에는 글 수(고정 글 포함), 제목·내용 찾기, 권한이 있으면 [글쓰기]가 있습니다. 쪽 번호는 한 쪽에 보일 글 수에 따라 나뉩니다.</p>
+
+      <h3>글 보기</h3>
+      <figure class="shot"><img src="img/v-post.webp" width="1280" height="1200" alt="글 보기 화면. 제목, 글쓴이, 날짜, 조회수와 본문, 이전 글 링크." loading="lazy"></figure>
+      <ul>
+        <li>제목 아래에 글쓴이, 게시 시각, 조회수가 보입니다(게시판 설정에서 감출 수 있습니다).</li>
+        <li>글 아래에 이전 글·다음 글, [목록], 권한이 있으면 [고치기]가 있습니다.</li>
+        <li>첨부파일은 글 아래 목록에서 내려받습니다.</li>
+      </ul>
+      <div class="pair">
+        <figure class="shot"><img src="img/v-gallery-post.webp" width="1280" height="1200" alt="갤러리 글 보기." loading="lazy"><figcaption>갤러리 글</figcaption></figure>
+        <figure class="shot"><img src="img/v-files-post.webp" width="1280" height="800" alt="자료실 글과 첨부파일 목록." loading="lazy"><figcaption>첨부파일이 있는 글</figcaption></figure>
+      </div>
+
+      <h3>휴대폰에서</h3>
+      <p>좁은 화면에서는 목록과 글이 한 칸으로 정리됩니다. 관리 화면도 휴대폰에서 쓸 수 있습니다.</p>
+      <div class="phones2">
+        <div class="phone"><img src="img/m-list.webp" width="390" height="844" alt="휴대폰에서 본 글 목록." loading="lazy"></div>
+        <div class="phone"><img src="img/m-gallery.webp" width="390" height="844" alt="휴대폰에서 본 갤러리." loading="lazy"></div>
+        <div class="phone"><img src="img/m-admin.webp" width="390" height="844" alt="휴대폰에서 본 관리 화면의 글 목록." loading="lazy"></div>
+      </div>
+
+      <h3>공유와 검색</h3>
+      <ul>
+        <li><b>카카오톡·SNS 미리보기</b>: 글 주소를 보내면 제목과 요약, 대표 사진이 나옵니다.</li>
+        <li><b>사이트맵</b>: <code>/board/sitemap.xml</code> 에 공개 게시판의 게시판과 글이 들어 있어 검색 엔진에 알려 줄 수 있습니다.</li>
+        <li><b>RSS</b>: 공개 게시판마다 <code>/board/{게시판}/feed</code> 로 구독할 수 있습니다. 목록 화면 머리에 구독 주소가 들어 있습니다.</li>
+      </ul>
+      <p>비공개 게시판은 사이트맵과 RSS 에 들어가지 않습니다.</p>
+    </section>
+
+    <!-- ===================== 사진과 파일 ===================== -->
+    <section id="files">
+      <h2>사진과 파일</h2>
+      <h3>사진은 이렇게 저장됩니다</h3>
+      <ol>
+        <li>브라우저가 올리기 전에 긴 변 2560px 로 먼저 줄입니다.</li>
+        <li>서버가 <b>보기용(기본 1920px)</b>과 <b>목록용(기본 480px)</b> 두 장의 WebP 로 만들고 원본은 남기지 않습니다.</li>
+        <li>사진의 회전 정보는 반영하고 <b>촬영 위치 정보는 지웁니다.</b></li>
+      </ol>
+
+      <h3>어디에 저장되나</h3>
+      <p>파일은 코드 폴더(<code>board</code>) 밖의 <code>attach/</code> 에 둡니다. 글의 상태와 게시판의 읽기 권한에 따라 두 구역으로 나뉩니다.</p>
+      <table>
+        <tr><th><code>attach/pub</code></th><td>공개 게시판에서 <b>게시한(또는 예약한) 글</b>의 사진. 주소로 바로 열립니다.</td></tr>
+        <tr><th><code>attach/prv</code></th><td>그 밖의 모든 파일. 임시 저장·휴지통 글의 사진, 비공개 게시판의 사진, 모든 첨부파일. 웹에서 직접 열리지 않고 권한을 확인한 뒤 <code>/board/file/번호</code> 로 내려줍니다.</td></tr>
+      </table>
+      <p>글을 게시하거나, 게시를 내리거나, 지우거나, 되살리면 사진도 그에 맞는 구역으로 저절로 옮겨집니다. 글을 쓸 때 본문에는 <code>/board/file/번호</code> 주소가 들어가고, 방문자에게 보일 때 공개 사진은 바로 열리는 주소로 바뀝니다.</p>
+
+      <h3>본문 정리</h3>
+      <p>본문은 허용한 HTML 만 남깁니다. 스크립트, 이벤트 속성, 외부 iframe 은 지워지고 유튜브는 youtube-nocookie 로 바뀝니다. 다른 사이트의 사진 주소는 [설정]에서 허용 여부를 정합니다.</p>
+    </section>
+
+    <!-- ===================== 저장공간과 기록 ===================== -->
+    <section id="storage">
+      <h2>저장공간과 기록</h2>
+      <h3>저장공간</h3>
+      <figure class="shot"><img src="img/a-storage.webp" width="1360" height="860" alt="저장공간 화면. 사용량과 종류별, 게시판별 크기." loading="lazy"></figure>
+      <ul>
+        <li><b>사용량</b>: 전체, 종류별(사진, 첨부파일, 데이터베이스), 게시판별 크기를 봅니다. 80%, 95% 에서 관리 화면 위에 경고가 뜨고, 98% 가 되면 올리기를 막습니다.</li>
+        <li><b>큰 파일</b>: 큰 순서로 보면서 필요 없는 파일을 지웁니다.</li>
+        <li><b>휴지통</b>: 지금 비우기 버튼이 있습니다.</li>
+        <li><b>정리</b>: 지워도 되는 파일을 [찾기]로 찾습니다. 본문에서 쓰지 않는 사진(다른 글이 가져다 쓰는 사진은 제외), 기록 없는 파일, 파일이 없는 기록을 보여 줍니다. 찾기만 하고 바로 지우지 않으며, 방금 올린 파일은 건드리지 않고, 지우기 직전에 서버가 다시 확인합니다.</li>
+      </ul>
+      <h3>기록</h3>
+      <p>[기록]에서 게시판 만들기·고치기·지우기, 역할 바꾸기, 초대 링크 만들기, 글 지우기·되살리기·완전히 지우기를 누가 언제 했는지 봅니다.</p>
+      <figure class="shot"><img src="img/a-log.webp" width="1360" height="860" alt="관리 기록 화면." loading="lazy"></figure>
+    </section>
+
+    <!-- ===================== 사이트에 붙이기 ===================== -->
+    <section id="site">
+      <h2>사이트에 붙이기</h2>
+      <p class="lead">게시판을 사이트 디자인 안에 넣고, 메인 화면에 최근 글을 보여 주는 방법입니다. 사이트를 만든 사람이 한 번 해 두면 됩니다.</p>
+
+      <h3>주소</h3>
+      <table>
+        <tr><th><code>/board/</code></th><td>게시판 목록</td></tr>
+        <tr><th><code>/board/{게시판}</code></th><td>글 목록 (<code>?q=</code> 찾기, <code>?page=</code> 쪽)</td></tr>
+        <tr><th><code>/board/{게시판}/{번호}</code></th><td>글 보기</td></tr>
+        <tr><th><code>/board/{게시판}/write</code></th><td>글쓰기. 고치기는 <code>/write/{번호}</code></td></tr>
+        <tr><th><code>/board/{게시판}/feed</code></th><td>RSS (공개 게시판)</td></tr>
+        <tr><th><code>/board/sitemap.xml</code></th><td>사이트맵</td></tr>
+        <tr><th><code>/board/admin/</code></th><td>관리 화면</td></tr>
+      </table>
+      <p>사이트 메뉴에는 <code>/board/notice</code> 처럼 게시판 주소를 넣으면 됩니다.</p>
+
+      <h3>화면 틀 연결</h3>
+      <p><code>board/data/config.php</code> 의 <code>layout</code> 에 사이트의 틀 파일을 적습니다(사이트 폴더 기준).</p>
+      <pre><code>'layout' =&gt; 'theme/board-layout.php',</code></pre>
+      <p>틀 파일은 아래 값을 받아 그립니다. 본보기는 <code>board/views/layout.php</code> 에 있습니다.</p>
+      <table>
+        <tr><th><code>$rb_title</code></th><td>문서 제목</td></tr>
+        <tr><th><code>$rb_head</code></th><td><code>&lt;head&gt;</code> 에 넣을 것(설명, 미리보기 태그, 게시판 CSS, 포인트 색)</td></tr>
+        <tr><th><code>$rb_content</code></th><td>본문 HTML</td></tr>
+        <tr><th><code>$rb_auth</code></th><td>로그인 / ○○○님·로그아웃 조각</td></tr>
+        <tr><th><code>$rb_user</code>, <code>$rb_boards</code>, <code>$rb_board</code></th><td>로그인한 사람, 읽을 수 있는 게시판 목록, 지금 게시판</td></tr>
+        <tr><th><code>$rb_mode</code></th><td><code>''</code> 또는 <code>'write'</code>(글쓰기·고치기 화면)</td></tr>
+      </table>
+      <p>글쓰기 화면의 편집기는 폭이 920px 아래가 되면 오른쪽 칸이 아래로 내려옵니다. 틀에서 큰 사진이나 왼쪽 하위 메뉴를 넓은 화면에서만 감추고 싶다면 1000px 이상일 때만 감추세요.</p>
+
+      <h3>포인트 색과 글꼴을 CSS 로</h3>
+      <p>[설정]에서 고르는 것이 가장 쉽습니다. 사이트 CSS 에서 정해도 되고, 이 경우 사이트 쪽이 이깁니다.</p>
+      <pre><code>:root {
+  --rb-accent: #1d5b8f;
+  --rb-accent-text: #164a75;
+  --rb-font: "Pretendard", sans-serif;
+}</code></pre>
+
+      <h3>메인 화면에 최근 글 넣기</h3>
+      <pre><code>&lt;?php
+require $_SERVER['DOCUMENT_ROOT'] . '/board/embed.php';
+
+foreach (rb_latest('notice', 5) as $p) {
+    // $p['title'], $p['url'], $p['date'], $p['thumb']
+}
+foreach (rb_latest_photos('gallery', 8) as $p) {
+    // $p['thumb']
+}</code></pre>
+      <p>공개 게시판의 게시된 글만 돌려줍니다. <code>rb_latest_photos</code> 는 사진이 있는 글에서 요청한 개수를 채웁니다. 이 파일은 사이트의 시간대나 문자 설정을 바꾸지 않고, 다른 함수는 <code>RajuBoard</code> 이름공간에 있어 사이트 함수와 겹치지 않습니다.</p>
+    </section>
+
+    <!-- ===================== 새 버전 ===================== -->
+    <section id="update">
+      <h2>새 버전 올리기</h2>
+      <p>새 Release 가 나오면 관리자 화면 위에 「새 버전 ○○이 나왔습니다」 알림이 뜹니다(관리자에게만, 하루 한 번 확인).</p>
+      <ol class="steps">
+        <li><b>백업</b><p>올리기 전에 데이터베이스, <code>attach</code> 폴더, <code>board/data/config.php</code> 를 내려받아 둡니다.</p></li>
+        <li><b>덮어쓰기</b><p>새 버전의 파일을 <code>/board</code> 에 덮어씁니다. <b>data 폴더는 남깁니다.</b> 빠진 파일이 없도록 <code>admin</code> 폴더까지 모두 올립니다.</p></li>
+        <li><b>갱신 화면 열기</b><p>관리자로 로그인한 채 <code>/board/install/</code> 을 한 번 엽니다(관리자만 열립니다). 표 변경을 적용하고 raju-auth 에 새 버전을 알립니다.</p></li>
+      </ol>
+      <div class="note warn"><b>주의</b>표 변경이 있는 버전은 이 화면을 열기 전까지 글 저장이나 찾기가 되지 않을 수 있습니다. 파일을 올린 뒤에는 바로 열어 주세요.</div>
+    </section>
+
+    <!-- ===================== 문제 해결 ===================== -->
+    <section id="trouble">
+      <h2>문제 해결</h2>
+      <div class="qas">
+        <details class="qa"><summary>설치 화면이 열리지 않고 404 나 403 이 나옵니다</summary><div>
+          <p>주소가 <code>https://사이트/board/install/</code> 인지 확인합니다. <code>.htaccess</code> 가 올라가지 않았거나 mod_rewrite 가 꺼져 있을 수 있습니다. FTP 프로그램에서 숨김 파일 보기를 켜고 <code>board/.htaccess</code> 가 있는지 보세요. 서버 보호를 위해 설치 화면을 일부러 막아 둔 경우에는 막아 둔 파일을 풀어야 열립니다.</p></div></details>
+        <details class="qa"><summary>설치 열쇠를 어디서 보나요</summary><div>
+          <p>FTP 로 <code>board/data/install-key.txt</code> 를 열면 됩니다. 설치 화면을 한 번 열면 만들어집니다. 설치가 끝나면 이 파일은 지워집니다. raju-auth 는 <code>auth/data/install-code.txt</code> 입니다.</p></div></details>
+        <details class="qa"><summary>「raju-auth 를 찾지 못했습니다」라고 나옵니다</summary><div>
+          <p>raju-auth 가 먼저, 그리고 <b>같은 데이터베이스</b>에 설치되어 있어야 합니다. 표 앞글자(기본 <code>au_</code>)와 raju-auth 주소(기본 <code>/auth</code>)가 raju-auth 설치 때와 같은지 확인하세요.</p></div></details>
+        <details class="qa"><summary>「파일 저장 폴더가 board 폴더 안」이라며 거절합니다</summary><div>
+          <p>사진과 첨부파일은 코드 폴더 밖에 둬야 합니다. <code>/home/계정/www/attach</code> 처럼 <code>board</code> 와 나란한 폴더를 적으세요.</p></div></details>
+        <details class="qa"><summary>관리 화면이 흰 화면이거나 일부만 나옵니다</summary><div>
+          <p><code>board/admin</code> 폴더의 파일이 다 올라가지 않았을 가능성이 큽니다. 올린 파일 수와 내 컴퓨터의 파일 수를 비교해 빠진 것을 다시 올리세요. 같은 이유로 <code>lib</code> 폴더의 파일이 빠지면 게시판 저장이 500 오류로 끝나기도 합니다.</p></div></details>
+        <details class="qa"><summary>관리 화면에서 계속 로그인(비밀번호 확인) 화면으로 갑니다</summary><div>
+          <p>관리 화면과 글쓰기는 최근 비밀번호 확인이 필요합니다. 확인 화면에서 비밀번호를 넣으면 하던 화면으로 돌아옵니다. 그래도 반복되면 브라우저가 쿠키를 막고 있지 않은지, 사이트 주소가 http 와 https 로 섞여 쓰이지 않는지 확인하세요. 사이트 주소는 https 하나로 쓰는 것을 권합니다.</p></div></details>
+        <details class="qa"><summary>사진이 올라가지 않습니다</summary><div>
+          <p>[설정]의 「한 파일 최대 크기」 아래에 <b>지금 실제로 올릴 수 있는 크기</b>가 나옵니다. 서버 PHP 설정이 더 작으면 그 값이 한도입니다. 호스팅 PHP 설정에서 <code>upload_max_filesize</code> 와 <code>post_max_size</code> 를 올리거나, 사진을 줄여 올리세요. 저장 공간이 98% 이상이어도 막힙니다.</p></div></details>
+        <details class="qa"><summary>글이 저장되지 않거나 찾기가 되지 않습니다</summary><div>
+          <p>새 버전 파일을 올린 뒤 <code>/board/install/</code> 갱신 화면을 열지 않았을 수 있습니다. 관리자로 로그인한 채 한 번 열어 주세요.</p></div></details>
+        <details class="qa"><summary>임시 저장한 글의 사진이 다른 사람에게는 안 보입니다</summary><div>
+          <p>정상입니다. 게시하기 전의 사진은 권한을 확인한 뒤에만 내려갑니다. 게시하면 공개 게시판의 사진은 누구나 보게 됩니다.</p></div></details>
+        <details class="qa"><summary>유튜브 영상 제목이 비어 있습니다</summary><div>
+          <p>서버에서 유튜브로 나가는 연결(curl)이 막혀 있으면 제목을 가져오지 못합니다. 제목 칸에 직접 적어 주세요.</p></div></details>
+        <details class="qa"><summary>글을 쓸 수 없다고 나옵니다</summary><div>
+          <p>그 게시판의 작성자 이상 역할이 있어야 합니다. 관리자가 [게시판] → 해당 게시판 → 역할에서 사람을 더하거나 초대 링크를 보내 주세요.</p></div></details>
+      </div>
+    </section>
+
+    <section id="license">
+      <h2>라이선스와 소스</h2>
+      <p>raju-board 는 <a href="https://github.com/byraju-hub/raju-board">GNU AGPL-3.0</a> 으로 공개합니다. 통합 로그인 <a href="https://github.com/byraju-hub/raju-auth">raju-auth</a> 와의 연결 파일은 MIT, 아이콘은 <a href="https://lucide.dev">Lucide</a> 의 ISC 라이선스입니다.</p>
+    </section>
+  </article>
+</div>
+
+<footer class="foot">
+  <div class="in">
+    <div><b>raju-board</b><p>교회 홈페이지를 위해 만든 게시판·갤러리 모듈.<br>제작 byraju</p></div>
+    <div><b>읽을 곳</b><a href="./">소개</a><a href="#install">설치</a><a href="#trouble">문제 해결</a></div>
+    <div><b>소스</b><a href="https://github.com/byraju-hub/raju-board">raju-board</a><a href="https://github.com/byraju-hub/raju-auth">raju-auth (통합 로그인)</a></div>
+  </div>
+</footer>
+
+<script>
+  // 목차: 지금 읽는 구역 옆에 핀을 꽂는다
+  (function () {
+    var links = [].slice.call(document.querySelectorAll('#toc a'));
+    var map = {};
+    links.forEach(function (a) { map[a.getAttribute('href').slice(1)] = a; });
+    var secs = links.map(function (a) { return document.getElementById(a.getAttribute('href').slice(1)); }).filter(Boolean);
+    function setOn(id) { links.forEach(function (a) { a.classList.toggle('on', a === map[id]); }); }
+    function onScroll() {
+      var y = window.scrollY + 140, cur = secs[0] && secs[0].id;
+      secs.forEach(function (s) { if (s.offsetTop <= y) cur = s.id; });
+      setOn(cur);
+    }
+    window.addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
+    // 문제 해결이 해시로 열릴 때 질문을 펼치지는 않는다 (그대로 둔다)
+  })();
+</script>
+</body>
+</html>

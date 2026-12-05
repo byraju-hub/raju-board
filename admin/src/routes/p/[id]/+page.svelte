@@ -507,7 +507,7 @@
 				<a class="small visit" href={post.url} target="_blank" rel="noopener"><ExternalLink />방문자 화면</a>
 
 				{#if !isTrash}
-					<button class="ghost sm trash" onclick={trash}><Trash2 />{!title.trim() && !body && !images.length && !files.length ? '빈 글 지우기' : '휴지통으로'}</button>
+					<button class="ghost sm trash" onclick={trash}><Trash2 />{isBlank() ? '빈 글 지우기' : '휴지통으로'}</button>
 				{/if}
 			</section>
 		</aside>

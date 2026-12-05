@@ -18,3 +18,5 @@ node_modules/
 # OS
 .DS_Store
 Thumbs.db
+/tests/env/inst/
+/tests/env/router-inst.php
