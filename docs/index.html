@@ -6,6 +6,15 @@
 <title>raju-auth · raju-board · 교회 홈페이지를 위한 통합 로그인과 게시판</title>
 <meta name="description" content="통합 로그인 raju-auth 와 게시판·갤러리 raju-board. PHP 와 MariaDB 가 있는 웹호스팅에 파일을 올려 설치하고, 한 번 로그인으로 게시판과 다른 프로그램을 함께 씁니다.">
 <meta name="theme-color" content="#f6f6f3">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="ko_KR">
+<meta property="og:title" content="raju-auth · raju-board · 교회 홈페이지를 위한 통합 로그인과 게시판">
+<meta property="og:description" content="통합 로그인 raju-auth 와 게시판·갤러리 raju-board. PHP 와 MariaDB 가 있는 웹호스팅에 파일을 올려 설치하고, 한 번 로그인으로 게시판과 다른 프로그램을 함께 씁니다.">
+<meta property="og:image" content="https://byraju-hub.github.io/raju-board/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@500;600&display=swap">
@@ -255,23 +264,23 @@
   <div class="stage rise" style="--i:5">
     <div class="window">
       <div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url" id="stage-url">sample.example/board/gallery</span></div>
-      <div class="screen" id="stage">
-        <img class="on" src="img/board/v-gallery.webp" width="1280" height="800" alt="사이트 머리글 안에서 열린 행사 사진 갤러리">
-        <img src="img/board/a-editor.webp" width="1360" height="860" alt="글 고치기 화면. 왼쪽에 편집기, 오른쪽에 저장과 게시 설정" loading="lazy">
-        <img src="img/board/a-posts.webp" width="1360" height="860" alt="게시판 관리 화면의 모든 글 목록" loading="lazy">
-        <img src="img/auth/home-user.webp" width="1600" height="1014" alt="로그인한 사람의 첫 화면. 허가된 프로그램 목록" loading="lazy">
-        <img src="img/auth/admin-accounts.webp" width="1600" height="1095" alt="통합 로그인 관리 화면의 계정 목록" loading="lazy">
-        <img src="img/auth/admin-apps.webp" width="1600" height="2229" alt="프로그램마다 보안 수준과 가입 방식을 정하는 화면" loading="lazy">
+      <div class="screen" id="stage" role="tabpanel" aria-labelledby="tab-0">
+        <img class="on" src="img/board/v-gallery.webp" width="1280" height="800" alt="사이트 머리글 안에서 열린 행사 사진 갤러리" fetchpriority="high">
+        <img aria-hidden="true" src="img/board/a-editor.webp" width="1360" height="860" alt="글 고치기 화면. 왼쪽에 편집기, 오른쪽에 저장과 게시 설정" loading="lazy">
+        <img aria-hidden="true" src="img/board/a-posts.webp" width="1360" height="860" alt="게시판 관리 화면의 모든 글 목록" loading="lazy">
+        <img aria-hidden="true" src="img/auth/home-user.webp" width="1600" height="1014" alt="로그인한 사람의 첫 화면. 허가된 프로그램 목록" loading="lazy">
+        <img aria-hidden="true" src="img/auth/admin-accounts.webp" width="1600" height="1095" alt="통합 로그인 관리 화면의 계정 목록" loading="lazy">
+        <img aria-hidden="true" src="img/auth/admin-apps.webp" width="1600" height="2229" alt="프로그램마다 보안 수준과 가입 방식을 정하는 화면" loading="lazy">
       </div>
     </div>
     <p class="cap" id="stage-cap" aria-live="polite"><b>게시판</b>사이트의 머리글과 바닥글 안에서 갤러리가 열립니다</p>
     <div class="thumbs" role="tablist" aria-label="화면 고르기">
-      <button role="tab" aria-selected="true" data-url="sample.example/board/gallery" data-cap="<b>게시판</b>사이트의 머리글과 바닥글 안에서 갤러리가 열립니다"><span class="pic"><img src="img/board/v-gallery.webp" alt="" loading="lazy"></span><span class="lab"><i class="board"></i>게시판</span></button>
-      <button role="tab" aria-selected="false" data-url="sample.example/board/admin/#/p/12" data-cap="<b>글쓰기</b>사진, 유튜브, 첨부파일까지 편집기 하나로 씁니다"><span class="pic"><img src="img/board/a-editor.webp" alt="" loading="lazy"></span><span class="lab"><i class="board"></i>글쓰기</span></button>
-      <button role="tab" aria-selected="false" data-url="sample.example/board/admin/" data-cap="<b>글 관리</b>게시됨, 예약, 임시 저장, 휴지통을 나눠 봅니다"><span class="pic"><img src="img/board/a-posts.webp" alt="" loading="lazy"></span><span class="lab"><i class="board"></i>글 관리</span></button>
-      <button role="tab" aria-selected="false" data-url="sample.example/auth/" data-cap="<b>첫 화면</b>로그인하면 허가받은 프로그램만 보입니다"><span class="pic"><img src="img/auth/home-user.webp" alt="" loading="lazy"></span><span class="lab"><i class="auth"></i>첫 화면</span></button>
-      <button role="tab" aria-selected="false" data-url="sample.example/auth/admin/accounts" data-cap="<b>계정</b>교인 확인 요청과 사용 신청을 한 목록에서 처리합니다"><span class="pic"><img src="img/auth/admin-accounts.webp" alt="" loading="lazy"></span><span class="lab"><i class="auth"></i>계정</span></button>
-      <button role="tab" aria-selected="false" data-url="sample.example/auth/admin/apps" data-cap="<b>프로그램</b>프로그램마다 보안 수준과 가입한 사람의 처리 방식을 정합니다"><span class="pic"><img src="img/auth/admin-apps.webp" alt="" loading="lazy"></span><span class="lab"><i class="auth"></i>프로그램</span></button>
+      <button role="tab" id="tab-0" aria-controls="stage" aria-selected="true" data-url="sample.example/board/gallery" data-cap="<b>게시판</b>사이트의 머리글과 바닥글 안에서 갤러리가 열립니다"><span class="pic"><img src="img/board/v-gallery.webp" width="1280" height="800" alt="" loading="lazy"></span><span class="lab"><i class="board"></i>게시판</span></button>
+      <button role="tab" id="tab-1" aria-controls="stage" aria-selected="false" data-url="sample.example/board/admin/#/p/12" data-cap="<b>글쓰기</b>사진, 유튜브, 첨부파일까지 편집기 하나로 씁니다"><span class="pic"><img src="img/board/a-editor.webp" width="1360" height="860" alt="" loading="lazy"></span><span class="lab"><i class="board"></i>글쓰기</span></button>
+      <button role="tab" id="tab-2" aria-controls="stage" aria-selected="false" data-url="sample.example/board/admin/" data-cap="<b>글 관리</b>게시됨, 예약, 임시 저장, 휴지통을 나눠 봅니다"><span class="pic"><img src="img/board/a-posts.webp" width="1360" height="860" alt="" loading="lazy"></span><span class="lab"><i class="board"></i>글 관리</span></button>
+      <button role="tab" id="tab-3" aria-controls="stage" aria-selected="false" data-url="sample.example/auth/" data-cap="<b>첫 화면</b>로그인하면 허가받은 프로그램만 보입니다"><span class="pic"><img src="img/auth/home-user.webp" width="1600" height="1014" alt="" loading="lazy"></span><span class="lab"><i class="auth"></i>첫 화면</span></button>
+      <button role="tab" id="tab-4" aria-controls="stage" aria-selected="false" data-url="sample.example/auth/admin/accounts" data-cap="<b>계정</b>교인 확인 요청과 사용 신청을 한 목록에서 처리합니다"><span class="pic"><img src="img/auth/admin-accounts.webp" width="1600" height="1095" alt="" loading="lazy"></span><span class="lab"><i class="auth"></i>계정</span></button>
+      <button role="tab" id="tab-5" aria-controls="stage" aria-selected="false" data-url="sample.example/auth/admin/apps" data-cap="<b>프로그램</b>프로그램마다 보안 수준과 가입한 사람의 처리 방식을 정합니다"><span class="pic"><img src="img/auth/admin-apps.webp" width="1600" height="2229" alt="" loading="lazy"></span><span class="lab"><i class="auth"></i>프로그램</span></button>
     </div>
   </div>
 </div></div>
@@ -367,8 +376,8 @@
     </div>
     <div class="card">
       <div class="vis"><div class="v-photo">
-        <figure><div class="ph big"><img src="img/board/photo.webp" alt="" loading="lazy"></div><figcaption>보기용 1920</figcaption></figure>
-        <figure><div class="ph sm"><img src="img/board/photo.webp" alt="" loading="lazy"></div><figcaption>목록용 480</figcaption></figure>
+        <figure><div class="ph big"><img src="img/board/photo.webp" width="246" height="164" alt="" loading="lazy"></div><figcaption>보기용 1920</figcaption></figure>
+        <figure><div class="ph sm"><img src="img/board/photo.webp" width="246" height="164" alt="" loading="lazy"></div><figcaption>목록용 480</figcaption></figure>
       </div></div>
       <h3>사진은 WebP 두 장으로 <span class="tag board">게시판</span></h3>
       <p>올린 사진을 보기용과 목록용으로 줄여 저장하고, 촬영 위치 정보는 지웁니다.</p>

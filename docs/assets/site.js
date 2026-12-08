@@ -17,8 +17,13 @@
         var on = i === n;
         t.setAttribute('aria-selected', on ? 'true' : 'false');
         t.tabIndex = on ? 0 : -1;
-        if (shots[i]) shots[i].classList.toggle('on', on);
+        if (shots[i]) {
+          shots[i].classList.toggle('on', on);
+          if (on) shots[i].removeAttribute('aria-hidden');
+          else shots[i].setAttribute('aria-hidden', 'true');
+        }
       });
+      document.getElementById('stage').setAttribute('aria-labelledby', tabs[n].id);
       url.textContent = tabs[n].dataset.url;
       cap.innerHTML = tabs[n].dataset.cap;
       if (focus) tabs[n].focus();

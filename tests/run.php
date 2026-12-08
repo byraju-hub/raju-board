@@ -158,7 +158,10 @@ function pdo(): PDO
 {
     global $db;
     static $p = null;
-    return $p ??= new PDO("mysql:host={$db['host']};port={$db['port']};dbname={$db['name']};charset=utf8mb4", $db['user'], $db['pass'], [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
+    if ($p) return $p;
+    $p = new PDO("mysql:host={$db['host']};port={$db['port']};dbname={$db['name']};charset=utf8mb4", $db['user'], $db['pass'], [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
+    $p->exec("SET time_zone = '+09:00'"); // 앱(server/lib/db.php)과 같게. 안 맞추면 UTC 서버(CI)에서 NOW() 로 되돌린 시각이 9시간 어긋남
+    return $p;
 }
 function one(string $sql, array $a = []): mixed
 {

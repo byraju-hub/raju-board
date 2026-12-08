@@ -6,6 +6,15 @@
 <title>매뉴얼 · raju-auth 와 raju-board 설치부터 사용까지</title>
 <meta name="description" content="통합 로그인 raju-auth 와 게시판 raju-board 의 설치, 처음 설정, 사용법, 사이트에 붙이기, 새 버전 적용, 문제 해결을 화면과 함께 한 페이지에 정리했습니다.">
 <meta name="theme-color" content="#f6f6f3">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="ko_KR">
+<meta property="og:title" content="매뉴얼 · raju-auth 와 raju-board 설치부터 사용까지">
+<meta property="og:description" content="통합 로그인 raju-auth 와 게시판 raju-board 의 설치, 처음 설정, 사용법, 사이트에 붙이기, 새 버전 적용, 문제 해결을 화면과 함께 한 페이지에 정리했습니다.">
+<meta property="og:image" content="https://byraju-hub.github.io/raju-board/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@500;600&display=swap">
@@ -233,7 +242,7 @@
     <h2 class="s">준비물</h2>
     <table>
       <tr><th>호스팅</th><td>PHP 8.1 이상, MariaDB 10.4 이상 또는 MySQL 8, Apache 와 <code>.htaccess</code>(mod_rewrite), https 인증서. 카페24 같은 일반 웹호스팅이면 됩니다.</td></tr>
-      <tr><th>PHP 확장</th><td>raju-auth: <code>pdo_mysql</code>, <code>mbstring</code>, <code>json</code>, <code>openssl</code>. raju-board: 여기에 <code>gd</code>(WebP), <code>fileinfo</code>, <code>dom</code>. <code>curl</code>(유튜브 제목)과 <code>exif</code>(사진 회전)는 있으면 좋습니다. 설치 화면이 점검해 줍니다.</td></tr>
+      <tr><th>PHP 확장</th><td>raju-auth: <code>pdo_mysql</code>, <code>mbstring</code>, <code>openssl</code>. raju-board: 여기에 <code>gd</code>(WebP), <code>fileinfo</code>, <code>dom</code>. <code>curl</code>(유튜브 제목)과 <code>exif</code>(사진 회전)는 있으면 좋습니다. 설치 화면이 점검해 줍니다.</td></tr>
       <tr><th>데이터베이스</th><td>호스팅에서 만든 DB 이름, 사용자, 비밀번호 하나. 두 프로그램이 <b>같은 DB</b> 를 쓰고 표 앞글자로 나뉩니다(<code>au_</code>, <code>rb_</code>).</td></tr>
       <tr><th>올리는 도구</th><td>FTP 또는 SFTP 프로그램(FileZilla 등). 설치 확인 코드를 읽으려면 서버의 파일을 열 수 있어야 합니다. Composer, Node, 명령창은 필요 없습니다.</td></tr>
     </table>
@@ -258,7 +267,7 @@ attach/    <span class="c"># 게시판의 사진과 첨부파일. board 설치 �
 
   <section id="auth-install">
     <h2 class="s">설치 <span class="tag auth">raju-auth</span></h2>
-    <p>저장소의 <code>server/</code> 폴더가 곧 사이트의 <code>/auth</code> 폴더입니다. 아래 다섯 단계로 끝납니다.</p>
+    <p>저장소의 <code>server/</code> 폴더가 곧 사이트의 <code>/auth</code> 폴더입니다. 파일을 올린 뒤 설치 화면의 네 단계를 거칩니다. 설치 화면 위의 1~4 번호는 아래의 2~5번에 해당합니다.</p>
     <ol class="steps auth">
       <li><b>파일 올리기</b>
         <p><a href="https://github.com/byraju-hub/raju-auth/releases" rel="noopener">내려받은</a> <code>server/</code> 폴더의 <b>안쪽 내용</b>을 사이트의 <code>/auth</code> 에 올리고, <code>/auth/data</code> 폴더에 쓰기 권한(707)을 줍니다.</p>
@@ -267,17 +276,17 @@ attach/    <span class="c"># 게시판의 사진과 첨부파일. board 설치 �
 /auth/pages/  /auth/lib/  /auth/client/
 /auth/migrations/  /auth/install/
 /auth/data/        <span class="c"># 쓰기 권한 707</span></code></pre></li>
-      <li><b>설치 화면 열기</b>
-        <p><code>https://사이트주소/auth/install/</code> 을 엽니다. 아무나 설치하지 못하도록 확인 코드 12자리를 묻습니다. 이 화면을 처음 열면 <code>/auth/data/install-code.txt</code> 가 만들어지니 FTP 로 열어 코드를 확인하세요.</p>
+      <li><b>환경 점검과 확인 코드</b>
+        <p><code>https://사이트주소/auth/install/</code> 을 엽니다. PHP 버전과 확장, 쓰기 권한을 점검하고, 아무나 설치하지 못하도록 확인 코드 12글자를 묻습니다. 이 화면을 처음 열면 <code>/auth/data/install-code.txt</code> 가 만들어지니 FTP 로 열어 코드를 확인하세요.</p>
         <figure class="shot narrow"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">sample.example/auth/install/</span></div><img src="img/auth/install-1.webp" alt="설치 1단계. 서버의 확인 코드를 입력하는 칸과 환경 점검" width="1200" height="1825" loading="lazy"></div></figure></li>
-      <li><b>환경과 데이터베이스</b>
-        <p>PHP 버전과 확장, 쓰기 권한을 점검한 뒤 DB 접속 정보를 넣습니다. 카페24는 보통 접속 주소가 <code>localhost</code> 입니다. 표 앞글자는 기본값 <code>au_</code> 를 그대로 쓰는 것을 권합니다.</p>
+      <li><b>데이터베이스 연결</b>
+        <p>DB 접속 정보를 넣습니다. 카페24는 보통 접속 주소가 <code>localhost</code> 입니다. 표 앞글자는 기본값 <code>au_</code> 를 그대로 쓰는 것을 권합니다.</p>
         <figure class="shot narrow"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">sample.example/auth/install/</span></div><img src="img/auth/install-2.webp" alt="설치 2단계. 환경 점검 결과와 데이터베이스 접속 정보" width="1200" height="1955" loading="lazy"></div></figure></li>
       <li><b>사이트와 최고관리자</b>
-        <p>사이트 종류(개인·교회·회사·기관·기타)와 이름, 주소를 정하고 첫 최고관리자를 만듭니다. 교회는 화면 문구가 '교인', 나머지는 '구성원'입니다. 비밀번호는 8자 이상입니다.</p>
+        <p>사이트 종류(개인·교회·회사·기관·기타)와 이름을 정하고 첫 최고관리자를 만듭니다. 교회는 화면 문구가 '교인', 나머지는 '구성원'입니다. 비밀번호는 8자 이상입니다.</p>
         <figure class="shot narrow"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">sample.example/auth/install/</span></div><img src="img/auth/install-3.webp" alt="설치 3단계. 사이트 종류, 이름, 최고관리자 정보" width="1200" height="2143" loading="lazy"></div></figure>
         <div class="note"><svg class="i" aria-hidden="true"><use href="#i-info"/></svg><div>같은 DB 에 교적 프로그램이 이미 있으면 "교적 계정으로 시작"을 고를 수 있습니다. 교적 계정이 비밀번호째 옮겨지고 교적 최고관리자가 여기서도 최고관리자가 됩니다.</div></div></li>
-      <li><b>설치 끝</b>
+      <li><b>완료</b>
         <p>확인 코드 파일은 지워지고, 설치 화면은 더 이상 아무것도 바꾸지 않습니다. 최고관리자로 로그인해 봅니다.</p>
         <figure class="shot narrow"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">sample.example/auth/install/</span></div><img src="img/auth/install-4.webp" alt="설치 완료 화면" width="1200" height="1177" loading="lazy"></div></figure></li>
     </ol>
@@ -287,7 +296,7 @@ attach/    <span class="c"># 게시판의 사진과 첨부파일. board 설치 �
     <h2 class="s">처음 해 둘 일 <span class="tag auth">raju-auth</span></h2>
     <ol>
       <li><b>로그인</b>해서 관리 화면의 <b>사이트 설정</b>을 엽니다. 사이트 주소가 비어 있으면 최고관리자가 https 로 처음 볼 때 저절로 채워집니다.</li>
-      <li>가입 방식, 보안 수준 시간, 글꼴을 정합니다. 자세한 것은 <a href="#a-settings">사이트 설정</a>에 있습니다.</li>
+      <li>본인 가입을 받을지, 보안 수준의 시간, 글꼴을 정합니다. 자세한 것은 <a href="#a-settings">사이트 설정</a>에 있습니다.</li>
       <li>raju-board 같은 프로그램을 설치하면 <b>프로그램</b> 목록에 스스로 나타납니다. 보안 수준과 가입 방식을 확인하세요.</li>
       <li>계정을 도울 사람이 있으면 <b>계정 담당</b>으로 지정합니다. 교인 확인과 임시 비밀번호 발급을 맡습니다.</li>
     </ol>
@@ -297,9 +306,9 @@ attach/    <span class="c"># 게시판의 사진과 첨부파일. board 설치 �
   <section id="auth-users">
     <h2 class="s">가입과 로그인 <span class="tag auth">raju-auth</span></h2>
     <h3>가입</h3>
-    <p>가입은 본인이 합니다. 아이디, 비밀번호, 이름만 있으면 되고 연락처와 이메일은 선택입니다. "교인입니다"를 고르면 교인 확인 요청이 계정 담당에게 갑니다.</p>
+    <p>가입은 본인이 합니다. 이름, 아이디, 비밀번호는 꼭 적고, 휴대전화는 선택, 이메일은 권장입니다. "샘플교회 교인입니다"처럼 <b>사이트 이름이 붙은 확인란</b>을 고르면 교인(구성원) 확인 요청이 계정 담당에게 갑니다.</p>
     <figure class="shot narrow"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">sample.example/auth/signup</span></div><img src="img/auth/signup.webp" alt="가입 화면. 아이디, 비밀번호, 이름, 연락처, 이메일, 교인 확인 요청" width="1200" height="2325" loading="lazy"></div></figure>
-    <p>가입 즉시 사용으로 정한 프로그램은 바로 열립니다. 업무 프로그램은 가입한 뒤 첫 화면에서 <b>사용 신청</b>을 눌러 담당자의 허가를 받습니다.</p>
+    <p>가입 즉시 사용으로 정한 프로그램은 바로 열립니다. 업무 프로그램은 <b>교인(구성원) 확인</b>을 마친 뒤 첫 화면에서 <b>사용 신청</b>을 눌러 담당자의 허가를 받습니다. 가입, 확인, 신청, 허가 순서입니다.</p>
 
     <h3>로그인</h3>
     <p>아이디와 비밀번호를 넣습니다. 로그인 상태 유지(기본 30일)는 보안 수준 1 프로그램에만 적용됩니다. 비밀번호를 연달아 틀리면 15분 동안 막힙니다.</p>
@@ -307,9 +316,9 @@ attach/    <span class="c"># 게시판의 사진과 첨부파일. board 설치 �
     <p>게시판에서 넘어왔다면 로그인 뒤 바로 게시판으로 돌아갑니다. 이미 로그인한 브라우저는 누구나 보는 게시판에도 로그인된 상태로 들어갑니다.</p>
 
     <h3>첫 화면과 내 정보</h3>
-    <p>첫 화면에는 허가받은 프로그램만 보입니다. 아래 <b>사용 신청</b>에서 업무 프로그램 허가를 요청하고 상태를 봅니다.</p>
+    <p>첫 화면에는 허가받은 프로그램만 보입니다. 교인(구성원) 확인을 마치면 아래 <b>사용 신청</b>에서 업무 프로그램 허가를 요청하고 상태를 봅니다. 확인 전에는 "교인 확인 뒤 신청"으로 표시됩니다.</p>
     <figure class="shot"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">sample.example/auth/</span></div><img src="img/auth/home-user.webp" alt="일반 사용자의 첫 화면. 내 프로그램 목록과 사용 신청" width="1600" height="1014" loading="lazy"></div></figure>
-    <p>교인 확인을 아직 요청하지 않았다면 첫 화면 위에 안내가 나타납니다. <b>내 정보</b>에서는 이름·연락처·이메일을 고치고, 비밀번호를 바꾸고, 로그인한 기기를 보고 다른 기기를 로그아웃시킵니다.</p>
+    <p>교인 확인을 아직 요청하지 않았다면 첫 화면 위에 안내가 나타납니다. <b>내 정보</b>에서는 이름·연락처·이메일을 고치고, 비밀번호를 바꾸고, 로그인한 기기를 봅니다. 다른 곳에 로그인이 남아 있으면 <b>다른 기기 모두 로그아웃</b>을 누릅니다.</p>
     <figure class="shot"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">sample.example/auth/me</span></div><img src="img/auth/me.webp" alt="내 정보 화면" width="1600" height="1774" loading="lazy"></div></figure>
   </section>
 
@@ -320,7 +329,7 @@ attach/    <span class="c"># 게시판의 사진과 첨부파일. board 설치 �
     <h3>계정과 교인 확인</h3>
     <p>계정 목록은 <b>교인 확인 요청</b>, <b>사용 신청</b>, <b>관리 역할</b>, <b>정지</b>로 나눠 보고, 이름·아이디·전화·이메일로 찾습니다.</p>
     <figure class="shot"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">sample.example/auth/admin/accounts</span></div><img src="img/auth/admin-accounts.webp" alt="계정 목록. 교인 확인 요청과 사용 신청 탭에 개수가 표시된다" width="1600" height="1095" loading="lazy"></div></figure>
-    <p>계정을 열면 교인 확인 요청이 보입니다. 본인인지 확인한 뒤 같은 DB 의 교적에서 이름으로 찾아 <b>교인하고 연결</b>합니다. 같은 이름이 둘이면 생년월일과 전화 끝자리로 구별하세요. 교적이 없는 사이트는 <b>연결하지 않고 교인 확인</b>만 합니다.</p>
+    <p>계정을 열면 교인 확인 요청이 보입니다. 본인인지 확인한 뒤 같은 DB 의 교적에서 이름으로 찾아 <b>교인 확인하고 연결</b>합니다. 같은 이름이 둘이면 생년월일과 전화 끝자리로 구별하세요. 교적이 없는 사이트는 <b>교적과 연결하지 않고 교인 확인</b>만 합니다.</p>
     <figure class="shot"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">sample.example/auth/admin/account?id=4</span></div><img src="img/auth/admin-account-member.webp" alt="계정 상세. 교인 확인 요청 아래에 같은 이름의 교적 후보가 보인다" width="1600" height="2387" loading="lazy"></div></figure>
     <div class="note warn"><svg class="i" aria-hidden="true"><use href="#i-triangle-alert"/></svg><div>임시 비밀번호는 비밀번호를 잊은 사람에게 발급합니다. 발급하면 그 계정의 모든 로그인이 끝나고, 본인은 다음 로그인 때 새 비밀번호를 정해야 합니다. 프로그램 책임자의 비밀번호는 최고관리자만 초기화할 수 있습니다.</div></div>
 
@@ -335,7 +344,7 @@ attach/    <span class="c"># 게시판의 사진과 첨부파일. board 설치 �
     <h3 id="a-settings">사이트 설정</h3>
     <p>최고관리자만 열 수 있습니다.</p>
     <h4>사이트와 가입</h4>
-    <p>사이트 종류와 이름, 사이트 주소, 가입 방식(열림, 승인, 닫힘)을 정합니다. <b>사이트 주소</b>는 이메일 링크와 돌아갈 주소에 쓰이므로 정확해야 합니다.</p>
+    <p>사이트 종류와 이름, 사이트 주소, <b>본인 가입 받기</b>를 정합니다. 가입 받기를 끄면 새 계정을 만들 수 없습니다. <b>사이트 주소</b>는 메일 속 링크(비밀번호 재설정, 이메일 확인)에 쓰이므로 정확해야 합니다. 가입한 사람이 프로그램을 바로 쓸지 허가를 받을지는 프로그램마다 <b>프로그램</b> 메뉴에서 정합니다.</p>
     <figure class="shot"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">sample.example/auth/admin/settings</span></div><img src="img/auth/set-site.webp" alt="사이트 설정의 사이트와 가입 구역" width="1600" height="899" loading="lazy"></div></figure>
     <h4>글꼴</h4>
     <p>기본은 기기 글꼴이라 외부 접속이 없습니다. Pretendard, 본고딕, 나눔, IBM Plex, 고운 같은 SIL 오픈 폰트를 고르면 방문자의 브라우저가 jsDelivr 에서 글꼴을 받아옵니다.</p>
@@ -343,6 +352,9 @@ attach/    <span class="c"># 게시판의 사진과 첨부파일. board 설치 �
     <h4>로그인과 보안 수준</h4>
     <p>로그인 유지 기간, 수준 2 의 재확인 시간(기본 8시간)과 쉬는 시간(기본 30분)을 바꿉니다.</p>
     <figure class="shot"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">sample.example/auth/admin/settings</span></div><img src="img/auth/set-security.webp" alt="로그인과 보안 수준 설정" width="1600" height="600" loading="lazy"></div></figure>
+    <h4>교적 연결</h4>
+    <p>같은 DB 의 교적에서 교인을 찾을 때 쓰는 <b>교적 표 앞글자</b>(기본 <code>cm_</code>)입니다. 그 앞글자로 교적을 찾았는지 칸 아래에 알려 줍니다. 교적이 없으면 그대로 둡니다.</p>
+    <figure class="shot"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">sample.example/auth/admin/settings</span></div><img src="img/auth/set-cm.webp" alt="교적 연결 설정. 교적 표 앞글자를 적는 칸" width="1600" height="600" loading="lazy"></div></figure>
     <h4>메일, 체험 계정, 방문 기록</h4>
     <ul>
       <li><b>메일</b>은 기본 꺼짐입니다. 켜면 이메일 확인과 비밀번호 재설정 링크(30분, 한 번만)가 나옵니다. 꺼져 있으면 비밀번호 분실은 담당자의 임시 비밀번호로 처리합니다.</li>
@@ -645,7 +657,7 @@ foreach (rb_latest_photos('gallery', 8) as $p) {
       <details class="qa"><summary>비밀번호를 여러 번 틀려서 막혔습니다<svg class="i" aria-hidden="true"><use href="#i-chevron-down"/></svg></summary><div><p>같은 아이디를 같은 곳에서 5번 틀리면 15분 동안 막히고, 시간이 지나면 풀립니다.</p></div></details>
       <details class="qa"><summary>프로그램이 열리지 않고 로그인으로만 돌아갑니다<svg class="i" aria-hidden="true"><use href="#i-chevron-down"/></svg></summary><div><p>그 프로그램의 사용 허가가 있는지, 정지되지 않았는지 계정 화면에서 확인하세요. 보안 수준 2 라면 비밀번호 재확인이 필요합니다. 계속 반복되면 브라우저가 쿠키를 막고 있지 않은지, 사이트 주소가 http 와 https 로 섞여 쓰이지 않는지 보세요.</p></div></details>
       <details class="qa"><summary>메일 링크가 엉뚱한 주소로 갑니다<svg class="i" aria-hidden="true"><use href="#i-chevron-down"/></svg></summary><div><p>사이트 설정의 <b>사이트 주소</b>를 확인하세요. 메일 링크는 이 설정만 씁니다.</p></div></details>
-      <details class="qa"><summary>모든 기기에서 한 번에 로그아웃시키려면<svg class="i" aria-hidden="true"><use href="#i-chevron-down"/></svg></summary><div><p>내 정보의 <b>다른 기기 로그아웃</b>을 쓰거나, 관리자가 임시 비밀번호를 발급하면 그 계정의 모든 로그인이 끝납니다.</p></div></details>
+      <details class="qa"><summary>모든 기기에서 한 번에 로그아웃시키려면<svg class="i" aria-hidden="true"><use href="#i-chevron-down"/></svg></summary><div><p>내 정보의 <b>다른 기기 모두 로그아웃</b>을 쓰거나, 관리자가 임시 비밀번호를 발급하면 그 계정의 모든 로그인이 끝납니다.</p></div></details>
     </div>
   </section>
 

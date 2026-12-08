@@ -6,6 +6,7 @@ PHP + MariaDB 웹호스팅 사이트에 넣어 쓰는 **게시판·갤러리 모
 - 로그인은 통합 로그인 [raju-auth](https://github.com/byraju-hub/raju-auth)가 맡습니다. raju-board 에는 자체 로그인이 없습니다.
 - 카페24 같은 웹호스팅에 파일을 복사해서 설치합니다. 서버에 Composer·Node 가 필요 없습니다.
 - 방문자 화면은 PHP 로 그려 사이트의 머리글·메뉴·바닥글 틀 안에 들어가고, 관리 화면은 Svelte 로 만든 정적 파일입니다.
+- 소개: https://byraju-hub.github.io/raju-board/ · 설치·사용 매뉴얼: https://byraju-hub.github.io/raju-board/manual.html
 
 ## 기능
 
