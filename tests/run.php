@@ -435,7 +435,7 @@ $W->enterBoard(); // 다시 들어오면 세션과 csrf 가 새로 생긴다
 ok($W->get("/board/members/$m1")['status'] === 200, '교인 전용: 교인 확인 회원은 봄');
 
 [$s, $j] = $A->api('POST', '/posts', ['board_id' => $video, 'title' => '주일 설교', 'status' => 'published']);
-ok($s === 422, '영상 게시판 글은 유튜브 주소가 필요', err([$s, $j]));
+ok($s === 200 && $j['data']['video_id'] === null, '영상 게시판 글도 유튜브 주소 없이 올릴 수 있음', err([$s, $j]));
 [$s, $j] = $A->api('POST', '/posts', ['board_id' => $video, 'title' => '주일 설교', 'video_url' => 'https://youtu.be/dQw4w9WgXcQ?si=abc', 'status' => 'published']);
 ok($s === 200 && $j['data']['video_id'] === 'dQw4w9WgXcQ', '여러 모양의 유튜브 주소에서 영상 번호를 꺼냄', err([$s, $j]));
 $r = $anon->get('/board/video/' . $j['data']['id']);

@@ -413,7 +413,7 @@
 							<label class="field">
 								<span>영상 주소</span>
 								<input type="url" placeholder="https://www.youtube.com/watch?v=…" bind:value={videoUrl} onchange={checkVideo} disabled={isTrash} />
-								{#if videoMsg}<span class="hint bad-text">{videoMsg}</span>{:else}<span class="hint">유튜브의 [공유] 주소를 붙여 넣으세요. 라이브·쇼츠 주소도 됩니다.</span>{/if}
+								{#if videoMsg}<span class="hint bad-text">{videoMsg}</span>{:else}<span class="hint">유튜브의 [공유] 주소를 붙여 넣으세요. 라이브·쇼츠 주소도 됩니다. 영상 없이 글만 올려도 됩니다.</span>{/if}
 							</label>
 							<label class="field last">
 								<span>영상 제목</span>

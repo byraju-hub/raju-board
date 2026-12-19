@@ -220,7 +220,6 @@ function post_save(array $board, array $post, array $user, array $in): array|str
     if ($status === 'published') {
         $title = $set['title'] ?? $post['title'];
         if ($title === '') return '제목을 적어 주세요.';
-        if ($board['kind'] === 'video' && !($set['video_id'] ?? $post['video_id'])) return '영상 게시판의 글에는 유튜브 주소가 필요합니다.';
         // 게시 시각이 없으면 지금. 처음 게시할 때만 정하고, 이미 게시된 글은 그대로 둔다.
         if (!array_key_exists('published_at', $set) || $set['published_at'] === null) {
             if ($post['published_at'] === null || array_key_exists('published_at', $set)) $set['published_at'] = date('Y-m-d H:i:s');
