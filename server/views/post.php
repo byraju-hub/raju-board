@@ -27,6 +27,9 @@ $showViews = ($board['options']['show_views'] ?? true) !== false;
     </div>
   <?php endif; ?>
 
+  <?php // 본문에 이미 넣은 사진은 위에서 한 번 더 보여 주지 않는다
+  if ($board['kind'] === 'gallery') $images = array_values(array_filter($images, fn($f) =>
+    !str_contains($post['body'], 'src="' . $f['url'] . '"') && !preg_match('#/file/' . $f['id'] . '(?![0-9])#', $post['body']))); ?>
   <?php if ($board['kind'] === 'gallery' && $images): ?>
     <div class="rb-photos">
       <?php foreach ($images as $i => $f): ?>
