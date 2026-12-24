@@ -2,7 +2,9 @@
 	// 본문 편집기 (TipTap). 서버가 저장할 때 허용 목록으로 다시 정리하므로, 여기서는 그 목록 안의 기능만 둔다.
 	import { onMount, onDestroy } from 'svelte';
 	import { stickyIn } from './embed.ts';
+	import { isPhoto } from './resize.ts';
 	import { Editor } from '@tiptap/core';
+	import { Selection, TextSelection } from '@tiptap/pm/state';
 	import StarterKit from '@tiptap/starter-kit';
 	import Image from '@tiptap/extension-image';
 	import TextAlign from '@tiptap/extension-text-align';
@@ -13,19 +15,24 @@
 	let {
 		value = '',
 		onchange,
-		onimage
+		onimage,
+		onfiles,
+		uploading = $bindable(0)
 	}: {
 		value?: string;
 		onchange: (html: string) => void;
 		/** 사진 넣기. 올린 뒤 본문에 넣을 주소를 돌려준다. 없으면 사진 단추를 숨긴다(갤러리는 사진을 따로 관리). */
 		onimage?: (file: File) => Promise<string | null>;
+		/** 편집기에 끌어다 놓은 것 중 사진이 아닌 파일 (첨부파일로 보낸다) */
+		onfiles?: (files: File[]) => void;
+		/** 아직 올리고 있는 사진 수. 0 이 아닐 때 저장하면 그 사진이 빠지므로 바깥에서 저장을 막는다. */
+		uploading?: number;
 	} = $props();
 
 	let el: HTMLDivElement;
 	let fileInput = $state<HTMLInputElement>();
 	let editor = $state<Editor | null>(null);
 	let tick = $state(0); // 단추의 눌림 상태를 다시 그리기 위한 값
-	let busy = $state(0);
 
 	// 저장된 본문은 <div><iframe> 모양이라(서버가 data- 속성을 지움) 그 모양도 영상으로 읽는다
 	const YoutubeBody = Youtube.extend({
@@ -34,18 +41,70 @@
 		}
 	});
 
-	async function insertImages(files: File[]) {
-		if (!onimage || !editor) return;
-		for (const f of files) {
-			if (!f.type.startsWith('image/')) continue;
-			busy++;
-			try {
-				const src = await onimage(f);
-				if (src) editor.chain().focus().setImage({ src, alt: '' }).run();
-			} finally {
-				busy--;
-			}
+	// 사진이 들어갈 자리들. 올리는 동안 본문을 고쳐도 자리가 따라 움직인다.
+	type Spot = { pos: number; touched?: boolean }; // touched: 올리는 동안 사용자가 본문을 고치거나 커서를 옮겼다
+	const spots = new Set<Spot>();
+
+	/**
+	 * 사진 한 장을 자리에 넣고, 자리를 그 사진 바로 뒤로 옮긴다.
+	 * (setImage 는 넣은 사진을 선택한 상태로 두어, 이어서 넣으면 다음 사진이 앞 사진을 갈아 치운다. 그래서 자리를 따로 센다.)
+	 */
+	function placeImage(spot: Spot, src: string) {
+		if (!editor || editor.isDestroyed) return;
+		const { state, view } = editor;
+		const at = state.doc.resolve(Math.min(spot.pos, state.doc.content.size));
+		let from = at.pos;
+		let to = from;
+		if (at.depth > 0) {
+			const top = at.node(1);
+			if (top.isTextblock && !top.childCount) [from, to] = [at.before(1), at.after(1)]; // 빈 줄은 사진으로 바꾼다
+			else from = to = at.depth === 1 && at.parentOffset === 0 ? at.before(1) : at.after(1); // 글 가운데를 쪼개지 않고 그 문단 앞이나 뒤에
 		}
+		const node = state.schema.nodes.image.create({ src, alt: '' });
+		view.dispatch(state.tr.replaceWith(from, to, node).setMeta('rbPhoto', true));
+		spot.pos = from + node.nodeSize;
+	}
+
+	/** 본문의 끝 (마지막 빈 줄은 사진 뒤에 남겨 이어서 쓸 수 있게 그 앞) */
+	function endPos() {
+		const doc = editor!.state.doc;
+		const last = doc.lastChild;
+		return last?.isTextblock && !last.childCount ? doc.content.size - last.nodeSize : doc.content.size;
+	}
+
+	/** 여러 장을 고른 순서대로 올려 본문에 넣는다. at: 자리, 'end' 본문 끝, 없으면 커서 자리(고른 것이 있으면 그 뒤). */
+	export async function insertImages(files: File[], at?: number | 'end') {
+		const list = files.filter(isPhoto);
+		if (!onimage || !editor || !list.length) return;
+		const spot: Spot = { pos: at === 'end' ? endPos() : (at ?? editor.state.selection.to) };
+		spots.add(spot);
+		uploading += list.length;
+		try {
+			for (const f of list) {
+				try {
+					const src = await onimage(f);
+					if (src) placeImage(spot, src);
+				} finally {
+					uploading--;
+				}
+			}
+			// 그동안 손대지 않았으면 커서를 넣은 사진 뒤로 (이어서 넣거나 쓸 때 사진 사이에 끼어들지 않게)
+			if (!spot.touched && !editor.isDestroyed) {
+				const { state, view } = editor;
+				const sel = Selection.near(state.doc.resolve(spot.pos), 1);
+				if (sel instanceof TextSelection) view.dispatch(state.tr.setSelection(sel).setMeta('rbPhoto', true));
+				if (at !== 'end') view.focus();
+			}
+		} finally {
+			spots.delete(spot);
+		}
+	}
+
+	/** 이미 올려 둔 사진을 본문 끝에 넣는다 */
+	export function appendImages(srcs: string[]) {
+		if (!editor) return;
+		const spot: Spot = { pos: endPos() };
+		for (const s of srcs) placeImage(spot, s);
 	}
 
 	onMount(() => {
@@ -65,20 +124,28 @@
 			editorProps: {
 				attributes: { class: 'rb-body', 'aria-label': '본문', spellcheck: 'false' },
 				handlePaste: (_v, e) => {
-					const files = Array.from(e.clipboardData?.files ?? []).filter((f) => f.type.startsWith('image/'));
+					const files = Array.from(e.clipboardData?.files ?? []).filter(isPhoto);
 					if (!files.length || !onimage) return false;
 					insertImages(files);
 					return true;
 				},
-				handleDrop: (_v, e) => {
-					const files = Array.from((e as DragEvent).dataTransfer?.files ?? []).filter((f) => f.type.startsWith('image/'));
-					if (!files.length || !onimage) return false;
+				handleDrop: (v, e) => {
+					const files = Array.from((e as DragEvent).dataTransfer?.files ?? []);
+					if (!onimage || !files.some(isPhoto)) return false;
 					e.preventDefault();
-					insertImages(files);
+					insertImages(files, v.posAtCoords({ left: (e as DragEvent).clientX, top: (e as DragEvent).clientY })?.pos);
+					const rest = files.filter((f) => !isPhoto(f));
+					if (rest.length) onfiles?.(rest);
 					return true;
 				}
 			},
-			onTransaction: () => tick++,
+			onTransaction: ({ transaction }) => {
+				tick++;
+				for (const s of spots) {
+					if (transaction.docChanged) s.pos = transaction.mapping.map(s.pos);
+					if (!transaction.getMeta('rbPhoto') && (transaction.docChanged || transaction.selectionSet)) s.touched = true;
+				}
+			},
 			onUpdate: ({ editor }) => onchange(editor.isEmpty ? '' : editor.getHTML())
 		});
 	});
@@ -146,7 +213,7 @@
 		<span class="sep"></span>
 		{@render tool('링크', is('link'), link, Link)}
 		{#if onimage}
-			{@render tool('사진 넣기 (붙여 넣거나 끌어다 놓아도 됩니다)', undefined, () => fileInput?.click(), busy ? LoaderCircle : ImagePlus, busy > 0)}
+			{@render tool('사진 넣기 (붙여 넣거나 끌어다 놓아도 됩니다)', undefined, () => fileInput?.click(), uploading ? LoaderCircle : ImagePlus, uploading > 0)}
 			<input
 				bind:this={fileInput}
 				type="file"

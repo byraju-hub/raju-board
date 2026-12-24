@@ -1,19 +1,23 @@
 <script lang="ts">
-	// 첨부파일: 올리기, 순서, 지우기. 사진도 파일로 첨부할 수 있다(줄이지 않고 그대로 내려받게 할 때는 압축 파일로).
+	// 첨부파일: 올리기, 순서, 지우기. onphotos 를 주면 고른 것 중 사진은 첨부하지 않고 넘겨서 글 내용에 보이게 한다.
 	import { api, errMsg } from './api.svelte.ts';
 	import { toast } from './toast.svelte.ts';
 	import { size } from './fmt.ts';
+	import { isPhoto } from './resize.ts';
 	import type { FileItem } from './types.ts';
 	import { Paperclip, FileText, ChevronUp, ChevronDown, Trash2, X } from '@lucide/svelte';
 
-	let { postId, files = $bindable(), exts, limit }: { postId: number; files: FileItem[]; exts: string[]; limit: number } = $props();
+	let { postId, files = $bindable(), exts, limit, onphotos }: { postId: number; files: FileItem[]; exts: string[]; limit: number; onphotos?: (files: File[]) => void } = $props();
 
 	type Job = { key: number; name: string; progress: number; error: string };
 	let jobs = $state<Job[]>([]);
 	let input = $state<HTMLInputElement>();
 	let key = 0;
 
-	async function addFiles(list: File[]) {
+	export async function addFiles(all: File[]) {
+		const photos = onphotos ? all.filter(isPhoto) : [];
+		if (photos.length) onphotos?.(photos);
+		const list = all.filter((f) => !photos.includes(f));
 		for (const f of list) {
 			const job: Job = { key: ++key, name: f.name, progress: 0, error: '' };
 			jobs.push(job);
@@ -67,13 +71,13 @@
 <div class="att">
 	<div class="head">
 		<button type="button" onclick={() => input?.click()}><Paperclip />파일 첨부</button>
-		<span class="muted small">한 파일 {size(limit)}까지 · {exts.join(', ')}</span>
+		<span class="muted small">한 파일 {size(limit)}까지 · {exts.join(', ')}{#if onphotos}<br />사진은 첨부하면 글 내용에 바로 보입니다.{/if}</span>
 		<input
 			bind:this={input}
 			type="file"
 			multiple
 			hidden
-			accept={exts.map((x) => '.' + x).join(',')}
+			accept={exts.map((x) => '.' + x).join(',') + (onphotos ? ',image/*' : '')}
 			onchange={(e) => {
 				const list = Array.from(e.currentTarget.files ?? []);
 				e.currentTarget.value = '';

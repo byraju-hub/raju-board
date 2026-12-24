@@ -2,7 +2,7 @@
 	// 갤러리 글의 사진: 여러 장 올리기(브라우저에서 먼저 줄임), 순서 바꾸기(끌어 놓기·화살표), 설명, 대표 사진, 지우기
 	import { api, errMsg } from './api.svelte.ts';
 	import { toast } from './toast.svelte.ts';
-	import { shrinkImage } from './resize.ts';
+	import { shrinkImage, isPhoto } from './resize.ts';
 	import type { FileItem } from './types.ts';
 	import { ImagePlus, ChevronLeft, ChevronRight, Star, Trash2, X } from '@lucide/svelte';
 
@@ -20,8 +20,8 @@
 	let dragId = $state<number | null>(null);
 	let key = 0;
 
-	async function addFiles(files: File[]) {
-		const list = files.filter((f) => f.type.startsWith('image/') || /\.(heic|heif)$/i.test(f.name));
+	export async function addFiles(files: File[]) {
+		const list = files.filter(isPhoto);
 		if (!list.length) return;
 		const mine = list.map((f) => ({ key: ++key, name: f.name, progress: 0, error: '' }));
 		jobs.push(...mine);

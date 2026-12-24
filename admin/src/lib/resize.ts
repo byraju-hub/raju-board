@@ -4,6 +4,9 @@
 
 const MAX = 2560;
 
+/** 본문이나 갤러리에 넣을 수 있는 사진인가 (HEIC 는 윈도에서 형식이 비어 오기도 해서 이름도 본다. SVG 는 서버가 받지 않는다) */
+export const isPhoto = (f: File) => (f.type.startsWith('image/') && f.type !== 'image/svg+xml') || /\.(jpe?g|png|gif|webp|heic|heif)$/i.test(f.name);
+
 export async function shrinkImage(file: File): Promise<{ blob: Blob; name: string }> {
 	if (!/^image\/(jpeg|png|webp|bmp|heic|heif)$/.test(file.type)) return { blob: file, name: file.name };
 	let bmp: ImageBitmap;

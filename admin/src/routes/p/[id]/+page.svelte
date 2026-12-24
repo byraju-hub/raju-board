@@ -44,6 +44,10 @@
 	let baseAt = '';
 	let force = false;
 	let conflict = $state(false);
+	let editor = $state<Editor>();
+	let photos = $state<Photos>();
+	let attach = $state<Attachments>();
+	let uploading = $state(0); // 본문에 넣으려고 올리고 있는 사진 수. 다 올라갈 때까지 저장을 미룬다
 	let editorKey = $state(0); // 본문을 바깥에서 바꿨을 때(되살리기, 최신 글 불러오기) 편집기를 새로 열어 내용을 갱신
 	// 저장하지 못한 내용은 브라우저에 보관한다 (로그인이 풀리거나 창이 닫혀도 되살릴 수 있게)
 	const bakKey = $derived(`rb_bak_${id}`);
@@ -89,6 +93,8 @@
 
 	const isDraft = $derived(post?.state === 'draft');
 	const isTrash = $derived(post?.state === 'trash');
+	// 올렸지만 본문에 없는 사진 (갤러리는 사진을 따로 보여 주므로 해당 없음)
+	const unused = $derived(board && board.kind !== 'gallery' ? images.filter((f) => !body.includes(`${f.inline}"`)) : []);
 	const future = $derived(!!when && new Date(when) > new Date());
 
 	function fill(p: Post) {
@@ -160,6 +166,10 @@
 
 	async function save(status?: 'draft' | 'published', quiet = false) {
 		if (!post || saving) return false;
+		if (uploading) {
+			if (!quiet) toast.show('사진을 올리는 중입니다. 다 올라간 뒤 다시 눌러 주세요.', true);
+			return false;
+		}
 		if (schedule && status === 'published' && !when) {
 			toast.show('예약할 시각을 골라 주세요.', true);
 			return false;
@@ -198,6 +208,13 @@
 		}
 	}
 
+	/** [게시하기]·[저장]: 저장하고 글 목록으로. 저장하는 사이 더 고쳤거나 알릴 것이 있으면(빠진 사진, 예약 게시) 이 화면에 남는다. */
+	async function saveAndLeave(status?: 'published') {
+		if (!(await save(status)) || !post || dirty || post.warnings?.length || post.state !== 'published') return;
+		if (embed) leaveTo(publicBoardUrl(board?.slug));
+		else go(`/b/${post.board_id}`);
+	}
+
 	/** 다른 곳에서 먼저 바뀐 글: 내 내용으로 덮어쓰기 */
 	async function overwrite() {
 		force = true;
@@ -218,7 +235,7 @@
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	$effect(() => {
 		const d = dirty;
-		const draft = isDraft;
+		const draft = isDraft && !uploading;
 		untrack(() => {
 			clearTimeout(timer);
 			if (d && draft && !conflict) timer = setTimeout(() => save(undefined, true), 3000);
@@ -252,6 +269,10 @@
 
 	// 저장하지 않은 내용이 있으면 떠나기 전에 묻는다
 	beforeNavigate((nav) => {
+		if (uploading) {
+			if (!confirm('사진을 아직 올리는 중입니다. 떠나면 남은 사진은 글에 들어가지 않습니다. 떠날까요?')) nav.cancel();
+			return;
+		}
 		if (!dirty || !post || isTrash) return;
 		if (isDraft) {
 			save(undefined, true);
@@ -260,7 +281,7 @@
 		if (!confirm('저장하지 않은 내용이 있습니다. 이 화면을 떠날까요?')) nav.cancel();
 	});
 	function onBeforeUnload(e: BeforeUnloadEvent) {
-		if (dirty && post && !isTrash) e.preventDefault();
+		if ((dirty || uploading) && post && !isTrash) e.preventDefault();
 	}
 	function onKey(e: KeyboardEvent) {
 		if ((e.ctrlKey || e.metaKey) && e.key === 's') {
@@ -312,6 +333,22 @@
 		}
 	}
 
+	/** 첨부로 고르거나 편집기 밖에 놓은 사진도 글 내용에 보이게: 갤러리는 사진 칸, 그 밖에는 본문 끝 */
+	function addPhotos(list: File[]) {
+		if (board?.kind === 'gallery') photos?.addFiles(list);
+		else editor?.insertImages(list, 'end');
+	}
+	// 화면 아무 데나 놓아도 받는다 (그냥 두면 브라우저가 그 파일을 열면서 쓰던 글이 닫힌다)
+	const hasFiles = (e: DragEvent) => !!e.dataTransfer?.types.includes('Files');
+	function onDragOver(e: DragEvent) {
+		if (hasFiles(e)) e.preventDefault();
+	}
+	function onDrop(e: DragEvent) {
+		if (e.defaultPrevented || !hasFiles(e)) return; // 편집기나 사진 칸이 이미 받았다
+		e.preventDefault();
+		if (!isTrash) attach?.addFiles(Array.from(e.dataTransfer?.files ?? []));
+	}
+
 	async function trash() {
 		if (!post) return;
 		const empty = isBlank();
@@ -345,7 +382,7 @@
 	}
 </script>
 
-<svelte:window onbeforeunload={onBeforeUnload} onpagehide={discardIfBlank} onkeydown={onKey} />
+<svelte:window onbeforeunload={onBeforeUnload} onpagehide={discardIfBlank} onkeydown={onKey} ondragover={onDragOver} ondrop={onDrop} />
 
 {#if error}
 	<p class="notice bad"><CircleAlert />{error}</p>
@@ -362,7 +399,9 @@
 			</h1>
 		</div>
 		<div class="status small" aria-live="polite">
-			{#if saving}
+			{#if uploading}
+				<LoaderCircle class="spin" />사진 올리는 중 ({uploading}장 남음)
+			{:else if saving}
 				<LoaderCircle class="spin" />저장하는 중
 			{:else if saveError}
 				<span class="bad-text" title={saveError}><CircleAlert />저장하지 못했습니다</span>
@@ -429,20 +468,31 @@
 			{#if board.kind === 'gallery'}
 				<section class="block">
 					<h2><Images />사진</h2>
-					<Photos postId={post.id} bind:images {coverId} oncover={setCover} />
+					<Photos bind:this={photos} postId={post.id} bind:images {coverId} oncover={setCover} />
 				</section>
 			{/if}
 
 			<section class="block">
 				{#if board.kind === 'gallery' || board.kind === 'video'}<h2><FileText />설명</h2>{/if}
 				{#key editorKey}
-					<Editor value={body} onchange={(h) => (body = h)} onimage={board.kind === 'gallery' ? undefined : uploadInline} />
+					<Editor bind:this={editor} bind:uploading value={body} onchange={(h) => (body = h)} onimage={board.kind === 'gallery' ? undefined : uploadInline} onfiles={(l) => attach?.addFiles(l)} />
 				{/key}
+				{#if unused.length && !uploading && !isTrash}
+					<div class="unused">
+						<span class="small muted grow">올렸지만 본문에 없는 사진 {unused.length}장. 누르면 본문 끝에 들어갑니다.</span>
+						{#if unused.length > 1}<button type="button" class="sm" onclick={() => editor?.appendImages(unused.map((f) => f.inline))}>모두 본문에 넣기</button>{/if}
+						<div class="thumbs">
+							{#each unused as f (f.id)}
+								<button type="button" title="{f.name} 본문에 넣기" onclick={() => editor?.appendImages([f.inline])}><img src={f.thumb} alt="{f.name} 본문에 넣기" loading="lazy" /></button>
+							{/each}
+						</div>
+					</div>
+				{/if}
 			</section>
 
 			<section class="block">
 				<h2><Paperclip />첨부파일</h2>
-				<Attachments postId={post.id} bind:files exts={api.info?.file_exts ?? []} limit={api.info?.upload_limit ?? 0} />
+				<Attachments bind:this={attach} onphotos={board.kind === 'files' ? undefined : addPhotos} postId={post.id} bind:files exts={api.info?.file_exts ?? []} limit={api.info?.upload_limit ?? 0} />
 			</section>
 		</div>
 
@@ -450,13 +500,13 @@
 			<section class="panel">
 				<div class="acts">
 					{#if isDraft}
-						<button class="primary" onclick={() => save('published')} disabled={saving || isTrash}>
+						<button class="primary" onclick={() => saveAndLeave('published')} disabled={saving || !!uploading || isTrash}>
 							{#if schedule && future}<CalendarClock />예약 게시{:else}<Send />게시하기{/if}
 						</button>
-						<button onclick={() => save('draft')} disabled={saving || isTrash}><Save />임시 저장</button>
+						<button onclick={() => save('draft')} disabled={saving || !!uploading || isTrash}><Save />임시 저장</button>
 					{:else if !isTrash}
-						<button class="primary" onclick={() => save()} disabled={saving || !dirty}><Save />저장</button>
-						<button onclick={() => confirm('게시를 내리고 임시 저장 상태로 돌릴까요? 방문자에게 보이지 않게 됩니다.') && save('draft')} disabled={saving}><EyeOff />게시 내리기</button>
+						<button class="primary" onclick={() => saveAndLeave()} disabled={saving || !!uploading || !dirty}><Save />저장</button>
+						<button onclick={() => confirm('게시를 내리고 임시 저장 상태로 돌릴까요? 방문자에게 보이지 않게 됩니다.') && save('draft')} disabled={saving || !!uploading}><EyeOff />게시 내리기</button>
 					{/if}
 					<button onclick={preview} disabled={isTrash}><Eye />미리 보기</button>
 				</div>
@@ -539,6 +589,30 @@
 	.block h2 {
 		font-size: 15px;
 		margin-bottom: 12px;
+	}
+	.unused {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 8px 12px;
+		margin-top: 12px;
+	}
+	.thumbs {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
+		width: 100%;
+	}
+	.thumbs button {
+		padding: 0;
+		width: 72px;
+		height: 72px;
+		overflow: hidden;
+	}
+	.thumbs img {
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
 	}
 	.field.last {
 		margin-bottom: 0;

@@ -18,6 +18,10 @@ $src = rb_url('admin/') . '?embed=1#/' . ($post ? 'p/' . $post['id'] : 'b/' . $b
   }
   window.addEventListener('scroll', view, { passive: true });
   window.addEventListener('resize', view);
+  // 편집기 틀 밖에 파일을 놓으면 브라우저가 그 파일을 열면서 쓰던 글이 닫힌다
+  ['dragover', 'drop'].forEach(function (t) {
+    window.addEventListener(t, function (e) { if (e.dataTransfer && e.dataTransfer.types.indexOf('Files') >= 0) e.preventDefault(); });
+  });
   // 새 글은 임시 저장 글이 만들어지면 주소를 그 글의 것으로 바꿔, 새로고침해도 같은 글이 열리게 한다
   var base = <?= json_encode(rb_url($board['slug'] . '/write'), JSON_UNESCAPED_SLASHES) ?>;
   window.addEventListener('message', function (e) {
