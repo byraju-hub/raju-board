@@ -131,14 +131,8 @@ function storage_body_uses(string $body, array $f): bool
 /** 다른 글(휴지통의 글 포함)의 본문이 이 사진을 가져다 쓰는지: 글을 복사해 붙인 경우 */
 function storage_used_by_other_post(int $ownPostId, array $f): bool
 {
-    $like = fn(string $s) => '%' . addcslashes($s, '\\%_') . '%';
-    $sql = 'SELECT 1 FROM ' . t('posts') . ' WHERE id <> ? AND (body REGEXP ? OR body LIKE ?';
-    $args = [$ownPostId, '/file/' . $f['id'] . '([^0-9]|$)', $like((string)$f['path'])];
-    if ($f['thumb_path']) {
-        $sql .= ' OR body LIKE ?';
-        $args[] = $like((string)$f['thumb_path']);
-    }
-    return (bool)val($sql . ') LIMIT 1', $args);
+    [$use, $args] = file_use_where($f);
+    return (bool)val('SELECT 1 FROM ' . t('posts') . " WHERE id <> ? AND $use LIMIT 1", [$ownPostId, ...$args]);
 }
 
 /** 기록은 있는데 실제 파일이 없는 것 */

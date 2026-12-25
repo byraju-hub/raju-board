@@ -282,7 +282,7 @@
 							{#if !board}<td class="muted small col-board">{p.board_name}</td>{/if}
 							<td class="small col-author">{p.author_name}</td>
 							<td class="small muted col-date">
-								{#if status === 'trash'}{date(p.deleted_at)}{:else if p.state === 'scheduled'}{date(p.published_at, true)}{:else}{date(p.published_at ?? p.updated_at)}{/if}
+								{#if status === 'trash'}{date(p.deleted_at)}{:else if p.state === 'scheduled'}{date(p.published_at, true)}{:else}{date(p.state === 'draft' ? p.updated_at : p.published_at)}{/if}
 							</td>
 							<td class="num small muted col-views">{p.views}</td>
 							{#if status === 'trash'}

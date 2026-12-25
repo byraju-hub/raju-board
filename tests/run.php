@@ -1,6 +1,7 @@
 <?php
 // raju-board 자동 시험. 내 컴퓨터와 GitHub Actions(.github/workflows/test.yml)에서 돌린다.
-//   php tests/run.php
+//   php tests/run.php            서버 시험
+//   php tests/run.php --editor   글쓰기 화면을 크롬으로 여는 시험까지 (관리 화면을 먼저 빌드하고, 크롬이 있어야 한다)
 // 하는 일: 시험용 DB(rbtest)를 새로 만들고, raju-auth(옆 폴더의 저장소, 또는 RAJU_AUTH_DIR)와 raju-board 를
 // tests/env/www 의 /auth, /board 에 복사해 각 설치 화면으로 설치한 뒤, 입장권부터 권한·글·사진·첨부·휴지통까지 확인한다.
 // DB 접속: 환경 변수 RB_TEST_DB_CNF 가 가리키는 파일(없으면 tests/env/db.cnf)의 [client] 값. 이 파일은 저장소에 올리지 않는다.
@@ -246,9 +247,9 @@ $filesBoard = (int)one("SELECT id FROM rb_boards WHERE slug = 'files'");
 
 // 다른 사람들: 가입 (게시판은 가입 즉시 사용)
 $W = new Browser('writer');
-$W->submit('/auth/signup', '/auth/signup', ['login_id' => 'writer1', 'name' => '김작성', 'password' => 'writer-pass-1', 'password2' => 'writer-pass-1', 'email' => '']);
+$W->submit('/auth/signup', '/auth/signup', ['agree' => '1', 'login_id' => 'writer1', 'name' => '김작성', 'password' => 'writer-pass-1', 'password2' => 'writer-pass-1', 'email' => '']);
 $V = new Browser('visitor');
-$V->submit('/auth/signup', '/auth/signup', ['login_id' => 'visitor1', 'name' => '이방문', 'password' => 'visitor-pass-1', 'password2' => 'visitor-pass-1', 'email' => '']);
+$V->submit('/auth/signup', '/auth/signup', ['agree' => '1', 'login_id' => 'visitor1', 'name' => '이방문', 'password' => 'visitor-pass-1', 'password2' => 'visitor-pass-1', 'email' => '']);
 pdo()->exec("UPDATE au_accounts SET member_status = 'verified', member_verified_at = NOW() WHERE login_id = 'writer1'");
 $wme = $W->enterBoard();
 ok($W->get('/board/install/')['status'] === 403, '관리자가 아닌 사람은 갱신 화면을 못 엶');
@@ -276,7 +277,7 @@ $invite = $j['data']['url'];
 $S = new Browser('silent');
 $r = $S->get('/board/');
 ok($r['status'] === 200 && str_contains($r['body'], '/board/login'), '로그인하지 않은 방문자는 그대로 보이고 [로그인]', (string)$r['status']);
-$S->submit('/auth/signup', '/auth/signup', ['login_id' => 'silent1', 'name' => '조용한', 'password' => 'silent-pass-1', 'password2' => 'silent-pass-1', 'email' => '']);
+$S->submit('/auth/signup', '/auth/signup', ['agree' => '1', 'login_id' => 'silent1', 'name' => '조용한', 'password' => 'silent-pass-1', 'password2' => 'silent-pass-1', 'email' => '']);
 $r = $S->get('/board/');
 ok($r['status'] === 302 && str_contains($r['location'], 'silent=1'), 'raju-auth 에 로그인한 브라우저는 화면 전에 조용한 입장으로', $r['status'] . ' ' . $r['location']);
 $r = $S->follow($r);
@@ -427,7 +428,7 @@ section('5. 게시판 종류와 읽기 권한');
 $m1 = $j['data']['id'];
 ok($anon->get('/board/members')['status'] === 401, '교인 전용: 방문자는 로그인 안내');
 $G = new Browser('guest');
-$G->submit('/auth/signup', '/auth/signup', ['login_id' => 'guest1', 'name' => '박손님', 'password' => 'guest-pass-1', 'password2' => 'guest-pass-1', 'email' => '']);
+$G->submit('/auth/signup', '/auth/signup', ['agree' => '1', 'login_id' => 'guest1', 'name' => '박손님', 'password' => 'guest-pass-1', 'password2' => 'guest-pass-1', 'email' => '']);
 $G->follow($G->get('/board/login?r=/board/members'));
 ok($G->get('/board/members')['status'] === 403 && str_contains($G->get('/board/members')['body'], '교인 확인'), '교인 전용: 교인 확인 전 회원은 못 봄 (안내 글)');
 $W->follow($W->get('/board/login?r=/board/members'));
@@ -746,7 +747,63 @@ pdo()->prepare("REPLACE INTO rb_meta (k, v) VALUES ('update_check', ?)")->execut
 [$s, $j] = $A->api('GET', '/me');
 ok(array_key_exists('update', $j['data'] ?? []) && $j['data']['update'] === null, '지금 버전보다 낮거나 같으면 알리지 않음', err([$s, $j]));
 
-section('9. 로그아웃과 정지');
+section('9. 미리 보기, 동시 저장, 함께 쓰는 사진, 아이콘');
+[$s, $j] = $A->api('POST', '/posts', ['board_id' => $notice, 'title' => '미리 보기 원본', 'body' => '<p>원래 본문</p>', 'status' => 'published']);
+$pv = $j['data']['id'];
+ok($s === 200, '시험 글 만들기', err([$s, $j]));
+$draft = ['title' => '저장 안 한 제목', 'body' => '<p>저장 안 한 본문</p><script>alert(1)</script>', 'csrf' => $A->csrf];
+$r = $A->req('POST', "/board/notice/$pv/preview", $draft);
+ok($r['status'] === 200 && str_contains($r['body'], '저장 안 한 제목') && str_contains($r['body'], '저장 안 한 본문') && !str_contains($r['body'], 'alert(1)'), '저장하지 않은 내용 미리 보기 (본문은 정리해서)', $r['status'] . $r['body']);
+ok((string)one('SELECT title FROM rb_posts WHERE id = ?', [$pv]) === '미리 보기 원본', '미리 보기는 저장하지 않음');
+ok($A->req('POST', "/board/notice/$pv/preview", ['csrf' => 'x'] + $draft)['status'] === 403, '미리 보기도 csrf 를 확인');
+ok($anon->req('POST', "/board/notice/$pv/preview", $draft)['status'] === 404, '고칠 권한이 없으면 미리 보기를 쓸 수 없음');
+
+$missed = 0;
+for ($i = 0; $i < 5; $i++) {
+    $at = $A->api('GET', "/posts/$pv")[1]['data']['updated_at'];
+    $a = $A->api('PUT', "/posts/$pv", ['title' => "가$i", 'base_updated_at' => $at])[0];
+    $b = $A->api('PUT', "/posts/$pv", ['title' => "나$i", 'base_updated_at' => $at])[0];
+    if ($a !== 200 || $b !== 409) $missed++;
+}
+ok($missed === 0, '같은 1초 안에 두 번 저장해도 충돌을 알아챔', "놓친 횟수 $missed/5");
+
+// 글을 복사해 만든 글이 원래 글의 사진을 쓰는 경우
+[, $j] = $A->api('POST', '/posts', ['board_id' => $notice, 'title' => '사진 원본', 'status' => 'published']);
+$src = $j['data']['id'];
+$pic = $A->upload($src, $img, 'image', 'share.jpg')[1]['data'];
+$tag = '<p><img src="' . $pic['inline'] . '"></p>';
+[, $j] = $A->api('POST', '/posts', ['board_id' => $notice, 'title' => '사진을 쓰는 복사본', 'body' => $tag, 'status' => 'published']);
+$copy = $j['data']['id'];
+$A->api('DELETE', "/posts/$src");
+$r = $anon->get($pic['inline']);
+ok($r['status'] === 200 && $r['type'] === 'image/webp', '원래 글이 휴지통에 있어도 복사한 글의 사진은 보임', (string)$r['status']);
+$A->api('POST', "/posts/$src/destroy");
+$r = $anon->follow($anon->get($pic['inline']));
+ok($r['status'] === 200 && $r['type'] === 'image/webp' && (int)one('SELECT post_id FROM rb_files WHERE id = ?', [$pic['id']]) === $copy, '원래 글을 완전히 지우면 사진은 쓰는 글로 넘어감', (string)$r['status']);
+$path = "$WWW/attach/" . one("SELECT CONCAT(area, '/', path) FROM rb_files WHERE id = ?", [$pic['id']]);
+ok(is_file($path), '넘어간 사진 파일이 제자리에 있음', $path);
+$A->api('DELETE', "/posts/$copy");
+$A->api('POST', "/posts/$copy/destroy");
+clearstatcache(); // 다른 프로세스가 지운 파일이라 앞의 is_file 결과를 잊게 한다
+ok(!is_file($path) && !one('SELECT 1 FROM rb_files WHERE id = ?', [$pic['id']]), '쓰는 글이 더 없으면 사진도 지움', $path);
+// 번호만 알아내 남의 비공개 사진을 끌어오지 못함
+[, $j] = $A->api('POST', '/posts', ['board_id' => $notice, 'title' => '관리자의 임시 글']);
+$hid = $A->upload($j['data']['id'], $img, 'image', 'hidden.jpg')[1]['data'];
+[$s, $j] = $W->api('POST', '/posts', ['board_id' => $notice, 'title' => '끌어오기', 'body' => '<p><img src="' . $hid['inline'] . '"></p>', 'status' => 'published']);
+ok($s === 200 && $anon->get($hid['inline'])['status'] !== 200, '남의 임시 글 사진은 번호를 본문에 적어도 열리지 않음', err([$s, $j]));
+
+$homeIcon = function () use ($anon) {
+    preg_match('#href="/board/notice">\s*(<svg.*?</svg>)#s', $anon->get('/board/')['body'], $m);
+    return $m[1] ?? '';
+};
+$before = $homeIcon();
+$opts = $A->api('GET', "/boards/$notice")[1]['data']['options'] ?? [];
+$A->api('PUT', "/boards/$notice", ['options' => ['icon' => 'megaphone'] + (array)$opts]);
+$after = $homeIcon();
+$A->api('PUT', "/boards/$notice", ['options' => $opts]);
+ok($before !== '' && $after !== '' && $before !== $after, '고른 게시판 아이콘이 방문자의 게시판 목록에 나옴');
+
+section('10. 로그아웃과 정지');
 $r = $W->get('/board/notice');
 preg_match('/name="csrf" value="([^"]+)"/', $r['body'], $m);
 $r = $W->req('POST', '/board/logout', ['csrf' => $m[1] ?? '', 'r' => '/board/notice']);
@@ -757,8 +814,8 @@ pdo()->exec("UPDATE au_sessions SET reauth_at = NOW() - INTERVAL 9 HOUR WHERE ac
 [$s, $j] = $A->api('GET', '/boards');
 ok($s === 401 && $j['error']['code'] === 'reauth', '관리 API 는 보안 수준 2 (8시간 지나면 비밀번호 재확인)', err([$s, $j]));
 
-// ---------- 10. 관리 화면 ----------
-section('10. 관리 화면 (Svelte 빌드)');
+// ---------- 11. 관리 화면 ----------
+section('11. 관리 화면 (Svelte 빌드)');
 if (!is_file("$ROOT/server/admin/index.html")) {
     echo "  (건너뜀: 관리 화면을 빌드하지 않았습니다. cd admin && npm run build)\n";
 } else {
@@ -767,6 +824,13 @@ if (!is_file("$ROOT/server/admin/index.html")) {
     ok($r['status'] === 200 && str_contains($r['type'], 'text/html') && $m, '관리 화면 index.html (상대 주소라 어느 폴더에 설치해도 동작)', substr($r['body'], 0, 400));
     $asset = $m ? '/board/admin/' . substr($m[0], 2) : '';
     ok($asset !== '' && $anon->get($asset)['status'] === 200, '관리 화면 파일', $asset);
+}
+
+// ---------- 12. 글쓰기 화면 (크롬) ----------
+if (in_array('--editor', $argv, true)) {
+    section('12. 글쓰기 화면 (크롬)');
+    passthru('node ' . escapeshellarg("$ROOT/admin/tests/editor.mjs") . ' ' . escapeshellarg($BASE), $code);
+    ok($code === 0, '글쓰기 화면 시험');
 }
 
 echo "\n" . ($fail ? "실패 $fail, " : '') . "통과 $pass\n";

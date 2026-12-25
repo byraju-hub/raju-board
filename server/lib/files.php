@@ -161,7 +161,7 @@ function file_upload(array $board, array $post, array $user, array $up, string $
             [$post['id'], $board['id'], "$sub/$rand.$ext", $orig, $mime, $size, $count, $user['id']]);
     }
     $f = file_get((int)db()->lastInsertId());
-    if ($kind === 'image' && !$post['cover_file_id']) q('UPDATE ' . t('posts') . ' SET cover_file_id = ? WHERE id = ?', [$f['id'], $post['id']]);
+    if ($kind === 'image' && !$post['cover_file_id']) q('UPDATE ' . t('posts') . ' SET cover_file_id = ? WHERE id = ? AND cover_file_id IS NULL', [$f['id'], $post['id']]);
     return $f;
 }
 
@@ -277,6 +277,55 @@ function file_destroy(array $f): void
         $p = post_get($f['post_id']);
         if ($p && $p['cover_file_id'] === $f['id']) post_fix_cover($p);
     }
+}
+
+/** 본문에서 이 사진을 쓰는 글을 찾는 조건 (file/{번호} 또는 저장 경로). @return array{0: string, 1: array} */
+function file_use_where(array $f): array
+{
+    $like = fn(string $s) => '%' . addcslashes($s, '\\%_') . '%';
+    $sql = 'body REGEXP ? OR body LIKE ?';
+    $args = ['/file/' . $f['id'] . '([^0-9]|$)', $like((string)$f['path'])];
+    if ($f['thumb_path']) {
+        $sql .= ' OR body LIKE ?';
+        $args[] = $like((string)$f['thumb_path']);
+    }
+    return ["($sql)", $args];
+}
+
+/**
+ * 이 사진을 본문에 가져다 쓰는 다른 글들 (글을 복사해 만든 경우. 보이는 글이 앞).
+ * 주소만 알아내 남의 비공개 사진을 자기 글로 끌어오지 못하도록, 이미 볼 수 있었던 사진만 인정한다:
+ *   한 번 게시했던 글의 사진은 같은 게시판의 글(공개 게시판이었으면 모든 게시판의 글), 게시한 적 없는 글의 사진은 같은 게시판에 같은 사람이 쓴 글.
+ */
+function file_borrowers(array $f, array $owner): array
+{
+    if ($f['kind'] !== 'image') return [];
+    $b = board_by_id((int)$owner['board_id']);
+    if (!$b) return [];
+    $once = $owner['published_at'] !== null && strtotime((string)$owner['published_at']) <= time();
+    [$use, $args] = file_use_where($f);
+    $where = "id <> ? AND $use";
+    $args = [$owner['id'], ...$args];
+    if (!$once || !board_is_public($b)) {
+        $where .= ' AND board_id = ?';
+        $args[] = $owner['board_id'];
+    }
+    if (!$once) {
+        $where .= ' AND account_id = ?';
+        $args[] = $owner['account_id'];
+    }
+    return array_map(post_decode(...), rows('SELECT id, board_id, account_id, status, published_at, deleted_at FROM ' . t('posts')
+        . " WHERE $where ORDER BY deleted_at IS NOT NULL, status = 'draft', id LIMIT 50", $args));
+}
+
+/** 원래 글은 볼 수 없어도(휴지통, 게시 내림), 이 사진을 쓰는 다른 글을 볼 수 있으면 사진도 볼 수 있다 */
+function file_lent_visible(array $f, array $owner, ?array $user): bool
+{
+    foreach (file_borrowers($f, $owner) as $p) {
+        $b = post_visible($p) ? board_by_id($p['board_id']) : null;
+        if ($b && can_read($b, $user)) return true;
+    }
+    return false;
 }
 
 /**

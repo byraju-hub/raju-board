@@ -1,4 +1,4 @@
-# 자동 시험: main 에 올리거나 PR 을 열 때마다 관리 화면을 검사·빌드하고 tests/run.php 를 돌린다.
+# 자동 시험: main 에 올리거나 PR 을 열 때마다 관리 화면을 검사·빌드하고 tests/run.php 를 돌린다(글쓰기 화면은 크롬으로).
 # raju-auth 는 공개 저장소(byraju-hub/raju-auth)의 main 을 받아 같은 DB 에 설치한다.
 name: 시험
 
@@ -56,7 +56,7 @@ jobs:
       - name: 자동 시험
         env:
           RAJU_AUTH_DIR: ${{ github.workspace }}/raju-auth
-        run: php tests/run.php
+        run: php tests/run.php --editor # 글쓰기 화면은 실행 환경에 있는 크롬으로
 
       - name: 실패하면 시험 서버 기록
         if: failure()

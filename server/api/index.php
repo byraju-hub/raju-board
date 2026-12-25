@@ -85,6 +85,8 @@ try {
 
     // ----- 여기부터 로그인(보안 수준 2) 필요 -----
     $me = api_user();
+    // 세션을 다 썼으니 놓아준다. 잡고 있으면 같은 사람의 다음 요청이 앞 요청(사진 줄이기 등)이 끝날 때까지 줄을 선다
+    if (session_status() === PHP_SESSION_ACTIVE) session_write_close();
     if ($me['is_admin']) trash_purge(); // 하루 한 번 휴지통 기한 지난 글 정리
 
     // 게시판
@@ -191,10 +193,9 @@ try {
             if ($p['deleted_at'] !== null) json_fail('invalid', '휴지통의 글은 되살린 뒤 고칠 수 있습니다.', 422);
             $in = body();
             // 같이 고치는 사람이 있을 때: 내가 불러온 뒤 다른 곳에서 저장됐으면 덮어쓰지 않고 알린다
-            if (is_string($in['base_updated_at'] ?? null) && $in['base_updated_at'] !== (string)$p['updated_at']) {
-                json_fail('conflict', '다른 곳(다른 창이나 다른 사람)에서 이 글이 먼저 바뀌었습니다. 내 내용을 지키려면 "내 내용으로 덮어쓰기"를, 최신 글을 보려면 "최신 글 불러오기"를 눌러 주세요.', 409);
-            }
+            if (is_string($in['base_updated_at'] ?? null) && $in['base_updated_at'] !== (string)$p['updated_at']) json_fail('conflict', RB_CONFLICT, 409);
             $saved = post_save($b, $p, $me, $in);
+            if ($saved === RB_CONFLICT) json_fail('conflict', $saved, 409);
             if (is_string($saved)) json_fail('invalid', $saved, 422);
             $out = post_payload($saved, $b, $me);
             // 한글·워드에서 붙여 넣은 사진(file:, data: 주소)은 정리하면서 빠진다. 말없이 사라지지 않게 알린다.

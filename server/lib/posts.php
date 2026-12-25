@@ -141,7 +141,7 @@ function posts_admin_list(array $user, ?array $board, string $status = 'all', in
     $total = (int)val('SELECT COUNT(*) FROM ' . t('posts') . " p WHERE $w", $args);
     $pages = max(1, (int)ceil($total / $per));
     $page = max(1, min($page, $pages));
-    $order = $status === 'trash' ? 'p.deleted_at DESC' : 'COALESCE(p.published_at, p.updated_at) DESC, p.id DESC';
+    $order = $status === 'trash' ? 'p.deleted_at DESC' : "IF(p.status = 'draft', p.updated_at, p.published_at) DESC, p.id DESC";
     $items = rows('SELECT p.id, p.board_id, p.account_id, p.author_name, p.title, p.status, p.published_at, p.pinned, p.pinned_until, p.views, p.created_at, p.updated_at, p.deleted_at,
         b.name AS board_name, b.slug AS board_slug FROM ' . t('posts') . ' p JOIN ' . t('boards') . " b ON b.id = p.board_id WHERE $w ORDER BY $order LIMIT $per OFFSET " . (($page - 1) * $per), $args);
     return ['items' => array_map(fn($r) => post_decode($r) + ['state' => post_state($r)], $items), 'total' => $total, 'page' => $page, 'pages' => $pages];
@@ -163,8 +163,12 @@ function post_create(array $board, array $user): array
     return post_get((int)db()->lastInsertId());
 }
 
+/** post_save 가 돌려주는 안내: 불러온 뒤 다른 곳에서 먼저 저장됨 */
+const RB_CONFLICT = '다른 곳(다른 창이나 다른 사람)에서 이 글이 먼저 바뀌었습니다. 내 내용을 지키려면 "내 내용으로 덮어쓰기"를, 최신 글을 보려면 "최신 글 불러오기"를 눌러 주세요.';
+
 /**
- * 글 저장. $in: title, body, status(draft|published), published_at(빈 값 = 지금), pinned, pinned_until, video_url, cover_file_id, author_name
+ * 글 저장. $in: title, body, status(draft|published), published_at(빈 값 = 지금), pinned, pinned_until, video_url, cover_file_id, author_name,
+ *   base_updated_at(불러온 글의 수정 시각. 그 뒤에 다른 곳에서 저장됐으면 저장하지 않고 RB_CONFLICT)
  * @return array|string 저장한 글, 또는 안내 글
  */
 function post_save(array $board, array $post, array $user, array $in): array|string
@@ -227,7 +231,13 @@ function post_save(array $board, array $post, array $user, array $in): array|str
     }
     if (!$set) return $post;
     $set['updated_by'] = $user['id'];
-    q('UPDATE ' . t('posts') . ' SET ' . implode(', ', array_map(fn($k) => "`$k` = ?", array_keys($set))) . ', updated_at = NOW() WHERE id = ?', [...array_values($set), $post['id']]);
+    // 수정 시각은 저장할 때마다 반드시 커진다(같은 1초 안에 저장해도 1초 뒤로). 그래야 이 값만 비교해도 그 사이 저장된 것을 놓치지 않는다.
+    // 비교와 저장을 한 문장으로 해서, 두 사람이 동시에 저장해도 한 사람만 통과한다.
+    $base = is_string($in['base_updated_at'] ?? null) ? $in['base_updated_at'] : null;
+    $st = q('UPDATE ' . t('posts') . ' SET ' . implode(', ', array_map(fn($k) => "`$k` = ?", array_keys($set)))
+        . ', updated_at = GREATEST(NOW(), updated_at + INTERVAL 1 SECOND) WHERE id = ?' . ($base !== null ? ' AND updated_at = ?' : ''),
+        [...array_values($set), $post['id'], ...($base !== null ? [$base] : [])]);
+    if ($base !== null && $st->rowCount() === 0) return RB_CONFLICT;
     $fresh = post_get($post['id']);
     if ($board['kind'] === 'gallery' && !$fresh['cover_file_id']) post_fix_cover($fresh);
     if (($set['status'] ?? $post['status']) !== $post['status']) files_rearea_board($board, $post['id']); // 게시 ↔ 임시 저장: 사진 위치를 맞춘다
@@ -265,16 +275,30 @@ function post_is_blank(array $p): bool
         && (string)($p['video_id'] ?? '') === '' && !val('SELECT 1 FROM ' . t('files') . ' WHERE post_id = ? LIMIT 1', [$p['id']]);
 }
 
-/** 완전히 지운다 (파일 포함). 표의 기록은 한 번에(중간에 실패하면 모두 되돌림), 파일은 그 뒤에 지운다. */
+/**
+ * 완전히 지운다 (파일 포함). 표의 기록은 한 번에(중간에 실패하면 모두 되돌림), 파일은 그 뒤에 지운다.
+ * 다른 글이 본문에 가져다 쓰는 사진은 지우지 않고 그 글로 넘긴다.
+ */
 function post_destroy(array $p): void
 {
-    $files = rows('SELECT * FROM ' . t('files') . ' WHERE post_id = ?', [$p['id']]);
-    rb_tx(function () use ($p) {
+    $files = [];
+    $heirs = []; // 사진 번호 => 넘겨받을 글
+    foreach (rows('SELECT * FROM ' . t('files') . ' WHERE post_id = ?', [$p['id']]) as $f) {
+        $f = file_decode($f);
+        $to = file_borrowers($f, $p)[0] ?? null;
+        if ($to) $heirs[$f['id']] = $to;
+        else $files[] = $f;
+    }
+    rb_tx(function () use ($p, $heirs) {
+        foreach ($heirs as $fid => $to) q('UPDATE ' . t('files') . ' SET post_id = ?, board_id = ? WHERE id = ?', [$to['id'], $to['board_id'], $fid]);
         q('DELETE FROM ' . t('files') . ' WHERE post_id = ?', [$p['id']]);
         q('DELETE FROM ' . t('comments') . ' WHERE post_id = ?', [$p['id']]);
         q('DELETE FROM ' . t('posts') . ' WHERE id = ?', [$p['id']]);
     });
-    foreach ($files as $f) file_unlink(file_decode($f));
+    foreach ($files as $f) file_unlink($f);
+    foreach (array_column($heirs, null, 'id') as $to) {
+        if ($b = board_by_id($to['board_id'])) files_rearea_board($b, $to['id']); // 넘겨받은 글에 맞는 곳(pub/prv)으로
+    }
 }
 
 /**

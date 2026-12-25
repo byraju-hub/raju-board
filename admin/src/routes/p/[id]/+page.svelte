@@ -56,7 +56,7 @@
 	let queue: Promise<unknown> = Promise.resolve();
 	function putPost(data: () => Record<string, unknown>): Promise<Post> {
 		const run = queue.then(async () => {
-			const p = await api.put<Post>(`/posts/${id}`, data());
+			const p = await api.put<Post>(`/posts/${post!.id}`, data());
 			baseAt = p.updated_at;
 			return p;
 		});
@@ -65,7 +65,7 @@
 	}
 	let editorKey = $state(0); // 본문을 바깥에서 바꿨을 때(되살리기, 최신 글 불러오기) 편집기를 새로 열어 내용을 갱신
 	// 저장하지 못한 내용은 브라우저에 보관한다 (로그인이 풀리거나 창이 닫혀도 되살릴 수 있게)
-	const bakKey = $derived(`rb_bak_${id}`);
+	const bakKey = $derived(`rb_bak_${post?.id ?? id}`);
 	let offer = $state<{ t: number; title: string; body: string; author: string } | null>(null);
 	function keepLocal() {
 		try {
@@ -101,6 +101,10 @@
 		editorKey++;
 	}
 
+	// 이미 게시했던(또는 예약 시각이 지난) 글을 내린 것: 다시 게시할 때 그 시각을 그대로 쓸지 고른다
+	let prior = $state('');
+	let keepDate = $state(true);
+
 	let saved = ''; // 마지막으로 저장한 게시 시각 (게시된 글에서 시각을 고쳤는지 비교)
 	const snapshot = () => JSON.stringify([title, body, author, videoUrl, videoTitle, pinned, pinnedUntil, schedule, when]);
 	const dirty = $derived.by(() => snapshot() !== savedSnap);
@@ -112,8 +116,16 @@
 	const unused = $derived(board && board.kind !== 'gallery' ? images.filter((f) => !body.includes(`${f.inline}"`)) : []);
 	const future = $derived(!!when && new Date(when) > new Date());
 
-	function fill(p: Post) {
+	/** 서버에 저장된 글을 받아 둔다 (고치는 칸은 건드리지 않음) */
+	function accept(p: Post) {
 		post = p;
+		saved = toLocalInput(p.published_at);
+		if (p.published_at && new Date(p.published_at.replace(' ', 'T')) <= new Date()) prior = p.published_at;
+		conflict = false;
+	}
+
+	function fill(p: Post) {
+		accept(p);
 		title = p.title;
 		body = p.body;
 		author = p.author_name;
@@ -123,14 +135,12 @@
 		pinned = !!p.pinned;
 		pinnedUntil = toLocalInput(p.pinned_until);
 		when = toLocalInput(p.published_at);
-		schedule = p.state === 'scheduled' || (p.state === 'draft' && !!p.published_at);
+		schedule = p.state === 'scheduled' || (p.state === 'draft' && !!p.published_at && new Date(p.published_at.replace(' ', 'T')) > new Date());
 		coverId = p.cover_file_id;
 		images = p.images;
 		files = p.files;
-		saved = toLocalInput(p.published_at);
 		savedSnap = snapshot();
 		baseAt = p.updated_at;
-		conflict = false;
 	}
 
 	async function load() {
@@ -168,12 +178,11 @@
 			d.pinned = pinned;
 			d.pinned_until = pinned ? fromLocalInput(pinnedUntil) : '';
 		}
-		const target = status ?? post?.status;
-		if (target === 'draft' || post?.status === 'draft') {
-			// 게시 전: 예약을 켜면 그 시각, 끄면 비움(게시할 때 지금으로)
-			d.published_at = schedule ? fromLocalInput(when) : '';
+		if (post?.status === 'draft') {
+			// 게시 전: 예약을 켜면 그 시각, 끄면 비움(게시할 때 지금으로). 게시했던 글이면 원래 시각을 지킨다
+			d.published_at = schedule ? fromLocalInput(when) : status === 'published' && !keepDate ? '' : prior;
 		} else if (when !== saved) {
-			d.published_at = fromLocalInput(when); // 이미 게시된 글: 시각을 고쳤을 때만
+			d.published_at = fromLocalInput(when); // 이미 게시된 글(게시를 내릴 때도): 시각을 고쳤을 때만
 		}
 		if (status) d.status = status;
 		return d;
@@ -197,12 +206,13 @@
 				snap = snapshot();
 				return payload(status);
 			});
-			if (snapshot() !== snap || uploading) {
+			const more = snapshot() !== snap;
+			if (more || uploading || quiet) {
 				// 저장하는 동안 더 고쳤거나 파일을 올리기 시작했으면 화면의 내용은 그대로 두고, 저장한 시점까지만 저장된 것으로 친다
-				post = p;
-				saved = toLocalInput(p.published_at);
+				// 저절로 저장할 때도 쓰던 칸을 건드리지 않는다 (제목 끝의 빈칸이 지워지는 것 같은 일이 없게)
+				accept(p);
 				savedSnap = snap;
-				conflict = false;
+				if (!more) dropLocal();
 			} else {
 				fill(p);
 				dropLocal();
@@ -217,6 +227,9 @@
 			return true;
 		} catch (e) {
 			saveError = errMsg(e);
+			// 값이 잘못돼 거절된 것은 고치기 전에는 다시 보내도 같다. 연결이 끊기거나 서버가 잠깐 멈춘 것은 15초 뒤 다시 해 본다
+			if (e instanceof ApiError && e.status >= 400 && e.status < 500) refused = snap;
+			else retryAt = Date.now() + 15000;
 			if (e instanceof ApiError && e.code === 'conflict') conflict = true; // 저절로 저장은 멈추고, 아래 안내에서 고르게 한다
 			else if (!quiet) toast.show(saveError, true);
 			return false;
@@ -248,14 +261,26 @@
 		await load();
 	}
 
-	// 임시 저장 글: 고치고 3초 동안 손을 멈추면 저절로 저장
+	// 임시 저장 글: 고치고 3초 동안 손을 멈추면 저절로 저장. 쉬지 않고 써도 20초에 한 번은 저장한다
+	// 글자를 칠 때마다, 저장이 끝나거나 실패할 때마다 다시 예약한다 (한 번 저장하고 멈추지 않게)
 	let timer: ReturnType<typeof setTimeout> | undefined;
+	let since = 0; // 저장하지 않은 내용이 생긴 때
+	let retryAt = 0;
+	let refused = '';
 	$effect(() => {
-		const d = dirty;
-		const draft = isDraft && !uploading;
+		const now = snapshot();
+		const ready = dirty && isDraft && !uploading && !saving && !conflict;
 		untrack(() => {
 			clearTimeout(timer);
-			if (d && draft && !conflict) timer = setTimeout(() => save(undefined, true), 3000);
+			if (!ready) {
+				since = 0;
+				return;
+			}
+			if (now === refused) return;
+			const t = Date.now();
+			since ||= t;
+			const wait = Math.max(retryAt - t, Math.min(3000, Math.max(0, since + 20000 - t)));
+			timer = setTimeout(() => save(undefined, true), wait);
 		});
 	});
 	onDestroy(() => clearTimeout(timer));
@@ -293,7 +318,10 @@
 		}
 		if (!dirty || !post || isTrash) return;
 		if (isDraft) {
-			save(undefined, true);
+			keepLocal();
+			// 저장하는 중이면 그 뒤에 이어서 한 번 더 (저장이 시작된 뒤에 고친 것까지)
+			if (saving) putPost(() => payload()).then(dropLocal, () => {});
+			else save(undefined, true);
 			return;
 		}
 		if (!confirm('저장하지 않은 내용이 있습니다. 이 화면을 떠날까요?')) nav.cancel();
@@ -399,9 +427,11 @@
 		}
 	}
 
-	async function preview() {
-		if (dirty && !(await save(undefined, !uploading))) return; // 올리는 중이면 왜 안 열리는지 알린다
-		if (post) window.open(post.url, '_blank', 'noopener');
+	/** 미리 보기는 저장하지 않는다. 고친 내용이 있으면 그 내용을 보내 화면만 그려 본다 (게시된 글이 반쯤 고친 채로 바뀌지 않게) */
+	function preview() {
+		if (!post) return;
+		if (dirty) api.openForm(`${post.url}/preview`, { title: title.trim(), body, author_name: author.trim(), video_url: videoUrl.trim(), video_title: videoTitle.trim() });
+		else window.open(post.url, '_blank', 'noopener');
 	}
 </script>
 
@@ -540,6 +570,9 @@
 						{#if schedule}
 							<input type="datetime-local" bind:value={when} aria-label="게시할 시각" />
 							<span class="hint">게시하기를 누르면 이 시각에 방문자에게 보입니다.</span>
+						{:else if prior}
+							<label class="check"><input type="checkbox" bind:checked={keepDate} disabled={isTrash} />원래 게시 시각 그대로</label>
+							<span class="hint">{keepDate ? `다시 게시해도 ${date(prior, true)}로 남습니다.` : '게시하기를 누른 시각으로 바뀝니다.'}</span>
 						{/if}
 					{:else if !isTrash}
 						<label class="field last">

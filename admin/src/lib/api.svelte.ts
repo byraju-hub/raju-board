@@ -123,6 +123,25 @@ class Api {
 		});
 	}
 
+	/** 새 창에 양식(POST)으로 연다. 누른 자리에서 바로 열어야 사파리가 새 창을 막지 않으므로 기다리는 일이 없다. */
+	openForm(url: string, fields: Record<string, string>) {
+		const f = document.createElement('form');
+		f.method = 'post';
+		f.action = url;
+		f.target = '_blank';
+		f.rel = 'noopener';
+		for (const [name, value] of Object.entries({ ...fields, csrf: this.csrf })) {
+			const i = document.createElement('textarea'); // input 은 줄바꿈을 지운다
+			i.name = name;
+			i.value = value;
+			f.append(i);
+		}
+		f.hidden = true;
+		document.body.append(f);
+		f.submit();
+		f.remove();
+	}
+
 	/** 처음 열 때: 로그인 상태와 설정을 받는다. 로그인이 필요하면 통합 로그인으로 보낸다. */
 	async boot() {
 		try {

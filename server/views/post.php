@@ -1,13 +1,13 @@
 <?php
 namespace RajuBoard;
-// 글 보기. 받는 값: $board, $post, $images, $attach, $preview, $user, $nav(prev, next), $can_edit
+// 글 보기. 받는 값: $board, $post, $images, $attach, $preview, $unsaved(저장하지 않은 내용), $user, $nav(prev, next), $can_edit
 $state = post_state($post);
 $showAuthor = ($board['options']['show_author'] ?? true) !== false;
 $showViews = ($board['options']['show_views'] ?? true) !== false;
 ?>
 <article class="rb rb-post rb-kind-<?= e($board['kind']) ?>">
   <?php if ($preview): ?>
-    <p class="rb-notice"><?= icon('eye') ?><span><?= $state === 'draft' ? '임시 저장된 글입니다. 방문자에게는 보이지 않습니다.' : ($state === 'scheduled' ? e(rb_date($post['published_at'], true)) . '에 게시될 예정인 글입니다.' : '휴지통에 있는 글입니다.') ?></span></p>
+    <p class="rb-notice"><?= icon('eye') ?><span><?= !empty($unsaved) ? '아직 저장하지 않은 내용의 미리 보기입니다. 방문자에게는 보이지 않습니다.' : ($state === 'draft' ? '임시 저장된 글입니다. 방문자에게는 보이지 않습니다.' : ($state === 'scheduled' ? e(rb_date($post['published_at'], true)) . '에 게시될 예정인 글입니다.' : '휴지통에 있는 글입니다.')) ?></span></p>
   <?php endif; ?>
 
   <header class="rb-post-head">

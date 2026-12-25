@@ -8,6 +8,7 @@ use Throwable, RajuAuthClient;
 //   /board/                 게시판 목록
 //   /board/{게시판}          글 목록 (?page=, ?q=)
 //   /board/{게시판}/{번호}    글 보기
+//   /board/{게시판}/{번호}/preview  저장하지 않은 내용 미리 보기 (편집기가 POST 로 보냄)
 //   /board/file/{번호}       비공개 사진·첨부 내려받기 (?s=thumb)
 //   /board/{게시판}/write[/{번호}]  글쓰기·고치기 (사이트 틀 안의 편집기)
 //   /board/{게시판}/feed      RSS, /board/sitemap.xml 사이트맵 (공개 게시판만)
@@ -63,7 +64,8 @@ try {
         $b = $p ? board_by_id($p['board_id']) : null;
         if (!$f || !$p || !$b || $f['deleted_at'] !== null) rb_message('파일이 없습니다', '지워졌거나 잘못된 주소입니다.', 404);
         $user = current_user();
-        $ok = can_read($b, $user) && (post_visible($p) || can_edit_post($b, $p, $user) || in_array(board_role($b, $user), ['admin', 'editor'], true));
+        $ok = (can_read($b, $user) && (post_visible($p) || can_edit_post($b, $p, $user) || in_array(board_role($b, $user), ['admin', 'editor'], true)))
+            || file_lent_visible($f, $p, $user);
         if (session_status() === PHP_SESSION_ACTIVE) session_write_close(); // 파일을 보내는 동안 같은 사람의 다른 요청을 막지 않는다
         if (!$ok) {
             if (!$user) {
@@ -142,6 +144,32 @@ try {
         }
         rb_page(($wp ? '글 고치기' : '글쓰기') . ' - ' . $board['name'], rb_view('write', ['board' => $board, 'post' => $wp]),
             ['board' => $board, 'noindex' => true, 'mode' => 'write']);
+    }
+
+    // 저장하지 않은 내용 미리 보기: 편집기의 내용을 받아 글 보기 화면으로 그리기만 하고 저장하지 않는다
+    if (count($parts) === 3 && ctype_digit($parts[1]) && $parts[2] === 'preview') {
+        $p = post_get((int)$parts[1]);
+        if (!$p || $p['board_id'] !== $board['id'] || !can_edit_post($board, $p, $user)) rb_message('글이 없습니다', '지워졌거나 볼 수 없는 글입니다.', 404);
+        if (req_method() !== 'POST') { // 주소만 다시 연 경우
+            header('Location: ' . rb_url($board['slug'] . '/' . $p['id']), true, 303);
+            exit;
+        }
+        if (!csrf_valid($_POST['csrf'] ?? null)) rb_message('화면이 오래되었습니다', '편집기를 새로고침한 뒤 다시 미리 보기를 눌러 주세요.', 403);
+        $p['title'] = in_str($_POST, 'title', 200);
+        $p['author_name'] = in_str($_POST, 'author_name', 50) ?: $p['author_name'];
+        $p['body'] = rb_body_direct_images(rb_sanitize_html(substr((string)($_POST['body'] ?? ''), 0, 2_000_000)));
+        if ($board['kind'] === 'video') {
+            $p['video_id'] = youtube_id(in_str($_POST, 'video_url', 300));
+            $p['video_title'] = in_str($_POST, 'video_title', 200);
+        }
+        $files = files_of_post($p['id']);
+        header('Cache-Control: no-store');
+        rb_page('미리 보기 - ' . $board['name'], rb_view('post', [
+            'board' => $board, 'post' => $p, 'preview' => true, 'unsaved' => true, 'user' => $user,
+            'images' => array_values(array_filter($files, fn($f) => $f['kind'] === 'image')),
+            'attach' => array_values(array_filter($files, fn($f) => $f['kind'] === 'file')),
+            'nav' => ['prev' => null, 'next' => null], 'can_edit' => false,
+        ]), ['board' => $board, 'noindex' => true]);
     }
 
     // 글 보기
