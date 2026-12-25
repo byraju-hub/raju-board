@@ -47,7 +47,22 @@
 	let editor = $state<Editor>();
 	let photos = $state<Photos>();
 	let attach = $state<Attachments>();
-	let uploading = $state(0); // 본문에 넣으려고 올리고 있는 사진 수. 다 올라갈 때까지 저장을 미룬다
+	// 올리고 있는 본문 사진·갤러리 사진·첨부파일 수. 다 올라갈 때까지 저장을 미룬다 (저장하고 화면을 떠나면 올리던 것이 끊긴다)
+	let inlineBusy = $state(0);
+	let photoBusy = $state(0);
+	let fileBusy = $state(0);
+	const uploading = $derived(inlineBusy + photoBusy + fileBusy);
+	// 글을 바꾸는 요청은 한 번에 하나씩 보낸다. 그래야 다음 요청이 앞 요청의 수정 시각(baseAt)을 들고 가 스스로와 충돌하지 않는다
+	let queue: Promise<unknown> = Promise.resolve();
+	function putPost(data: () => Record<string, unknown>): Promise<Post> {
+		const run = queue.then(async () => {
+			const p = await api.put<Post>(`/posts/${id}`, data());
+			baseAt = p.updated_at;
+			return p;
+		});
+		queue = run.catch(() => {});
+		return run;
+	}
 	let editorKey = $state(0); // 본문을 바깥에서 바꿨을 때(되살리기, 최신 글 불러오기) 편집기를 새로 열어 내용을 갱신
 	// 저장하지 못한 내용은 브라우저에 보관한다 (로그인이 풀리거나 창이 닫혀도 되살릴 수 있게)
 	const bakKey = $derived(`rb_bak_${id}`);
@@ -167,7 +182,7 @@
 	async function save(status?: 'draft' | 'published', quiet = false) {
 		if (!post || saving) return false;
 		if (uploading) {
-			if (!quiet) toast.show('사진을 올리는 중입니다. 다 올라간 뒤 다시 눌러 주세요.', true);
+			if (!quiet) toast.show('사진이나 파일을 올리는 중입니다. 다 올라간 뒤 다시 눌러 주세요.', true);
 			return false;
 		}
 		if (schedule && status === 'published' && !when) {
@@ -176,15 +191,17 @@
 		}
 		saving = true;
 		saveError = '';
-		const snap = snapshot();
+		let snap = '';
 		try {
-			const p = await api.put<Post>(`/posts/${post.id}`, payload(status));
-			if (snapshot() !== snap) {
-				// 저장하는 동안 더 고쳤으면 고친 내용은 그대로 두고, 저장한 시점까지만 저장된 것으로 친다
+			const p = await putPost(() => {
+				snap = snapshot();
+				return payload(status);
+			});
+			if (snapshot() !== snap || uploading) {
+				// 저장하는 동안 더 고쳤거나 파일을 올리기 시작했으면 화면의 내용은 그대로 두고, 저장한 시점까지만 저장된 것으로 친다
 				post = p;
 				saved = toLocalInput(p.published_at);
 				savedSnap = snap;
-				baseAt = p.updated_at;
 				conflict = false;
 			} else {
 				fill(p);
@@ -210,7 +227,7 @@
 
 	/** [게시하기]·[저장]: 저장하고 글 목록으로. 저장하는 사이 더 고쳤거나 알릴 것이 있으면(빠진 사진, 예약 게시) 이 화면에 남는다. */
 	async function saveAndLeave(status?: 'published') {
-		if (!(await save(status)) || !post || dirty || post.warnings?.length || post.state !== 'published') return;
+		if (!(await save(status)) || !post || dirty || uploading || post.warnings?.length || post.state !== 'published') return;
 		if (embed) leaveTo(publicBoardUrl(board?.slug));
 		else go(`/b/${post.board_id}`);
 	}
@@ -270,7 +287,8 @@
 	// 저장하지 않은 내용이 있으면 떠나기 전에 묻는다
 	beforeNavigate((nav) => {
 		if (uploading) {
-			if (!confirm('사진을 아직 올리는 중입니다. 떠나면 남은 사진은 글에 들어가지 않습니다. 떠날까요?')) nav.cancel();
+			if (!confirm('사진이나 파일을 아직 올리는 중입니다. 떠나면 남은 것은 글에 들어가지 않을 수 있습니다. 떠날까요?')) nav.cancel();
+			else keepLocal(); // 올리는 중에는 저장하지 않으므로, 쓰던 글은 이 브라우저에 남겨 되살릴 수 있게
 			return;
 		}
 		if (!dirty || !post || isTrash) return;
@@ -310,12 +328,17 @@
 
 	async function setCover(fid: number) {
 		if (!post) return;
+		const before = coverId;
 		coverId = fid;
 		try {
-			const p = await api.put<Post>(`/posts/${post.id}`, { cover_file_id: fid });
+			const p = await putPost(() => (baseAt ? { cover_file_id: fid, base_updated_at: baseAt } : { cover_file_id: fid }));
 			coverId = p.cover_file_id;
 		} catch (e) {
-			toast.show(errMsg(e), true);
+			coverId = before;
+			if (e instanceof ApiError && e.code === 'conflict') {
+				saveError = errMsg(e);
+				conflict = true;
+			} else toast.show(errMsg(e), true);
 		}
 	}
 
@@ -377,7 +400,7 @@
 	}
 
 	async function preview() {
-		if (dirty && !(await save(undefined, true))) return;
+		if (dirty && !(await save(undefined, !uploading))) return; // 올리는 중이면 왜 안 열리는지 알린다
 		if (post) window.open(post.url, '_blank', 'noopener');
 	}
 </script>
@@ -400,7 +423,7 @@
 		</div>
 		<div class="status small" aria-live="polite">
 			{#if uploading}
-				<LoaderCircle class="spin" />사진 올리는 중 ({uploading}장 남음)
+				<LoaderCircle class="spin" />올리는 중 ({uploading}개 남음)
 			{:else if saving}
 				<LoaderCircle class="spin" />저장하는 중
 			{:else if saveError}
@@ -468,14 +491,14 @@
 			{#if board.kind === 'gallery'}
 				<section class="block">
 					<h2><Images />사진</h2>
-					<Photos bind:this={photos} postId={post.id} bind:images {coverId} oncover={setCover} />
+					<Photos bind:this={photos} postId={post.id} bind:images bind:busy={photoBusy} {coverId} oncover={setCover} />
 				</section>
 			{/if}
 
 			<section class="block">
 				{#if board.kind === 'gallery' || board.kind === 'video'}<h2><FileText />설명</h2>{/if}
 				{#key editorKey}
-					<Editor bind:this={editor} bind:uploading value={body} onchange={(h) => (body = h)} onimage={board.kind === 'gallery' ? undefined : uploadInline} onfiles={(l) => attach?.addFiles(l)} />
+					<Editor bind:this={editor} bind:uploading={inlineBusy} value={body} onchange={(h) => (body = h)} onimage={board.kind === 'gallery' ? undefined : uploadInline} onfiles={(l) => attach?.addFiles(l)} />
 				{/key}
 				{#if unused.length && !uploading && !isTrash}
 					<div class="unused">
@@ -492,7 +515,7 @@
 
 			<section class="block">
 				<h2><Paperclip />첨부파일</h2>
-				<Attachments bind:this={attach} onphotos={board.kind === 'files' ? undefined : addPhotos} postId={post.id} bind:files exts={api.info?.file_exts ?? []} limit={api.info?.upload_limit ?? 0} />
+				<Attachments bind:this={attach} onphotos={board.kind === 'files' ? undefined : addPhotos} postId={post.id} bind:files bind:busy={fileBusy} exts={api.info?.file_exts ?? []} limit={api.info?.upload_limit ?? 0} />
 			</section>
 		</div>
 

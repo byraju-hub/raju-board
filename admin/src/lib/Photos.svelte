@@ -9,9 +9,10 @@
 	let {
 		postId,
 		images = $bindable(),
+		busy = $bindable(0),
 		coverId,
 		oncover
-	}: { postId: number; images: FileItem[]; coverId: number | null; oncover: (id: number) => void } = $props();
+	}: { postId: number; images: FileItem[]; busy?: number; coverId: number | null; oncover: (id: number) => void } = $props();
 
 	type Job = { key: number; name: string; progress: number; error: string };
 	let jobs = $state<Job[]>([]);
@@ -25,6 +26,9 @@
 		if (!list.length) return;
 		const mine = list.map((f) => ({ key: ++key, name: f.name, progress: 0, error: '' }));
 		jobs.push(...mine);
+		// 남은 수를 바깥에 알려 저장을 미루게 한다. 마지막 하나는 순서와 대표 사진까지 정한 뒤에 뺀다
+		busy += list.length;
+		let left = list.length;
 		// 두 장씩 동시에 올린다 (순서는 고른 순서대로 붙도록 끝난 뒤 맞춘다)
 		const results: (FileItem | null)[] = new Array(list.length).fill(null);
 		let next = 0;
@@ -39,7 +43,9 @@
 					jobs = jobs.filter((j) => j.key !== job.key);
 				} catch (e) {
 					job.error = errMsg(e);
+					toast.show(`${job.name}: ${job.error}`, true);
 				}
+				if (--left) busy--;
 			}
 		};
 		await Promise.all([worker(), worker()]);
@@ -50,6 +56,7 @@
 			await saveOrder([...others, ...ok]);
 		}
 		if (!coverId && images.length) oncover(images[0].id);
+		busy--;
 	}
 
 	async function saveOrder(list: FileItem[]) {

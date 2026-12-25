@@ -7,7 +7,7 @@
 	import type { FileItem } from './types.ts';
 	import { Paperclip, FileText, ChevronUp, ChevronDown, Trash2, X } from '@lucide/svelte';
 
-	let { postId, files = $bindable(), exts, limit, onphotos }: { postId: number; files: FileItem[]; exts: string[]; limit: number; onphotos?: (files: File[]) => void } = $props();
+	let { postId, files = $bindable(), busy = $bindable(0), exts, limit, onphotos }: { postId: number; files: FileItem[]; busy?: number; exts: string[]; limit: number; onphotos?: (files: File[]) => void } = $props();
 
 	type Job = { key: number; name: string; progress: number; error: string };
 	let jobs = $state<Job[]>([]);
@@ -18,6 +18,7 @@
 		const photos = onphotos ? all.filter(isPhoto) : [];
 		if (photos.length) onphotos?.(photos);
 		const list = all.filter((f) => !photos.includes(f));
+		busy += list.length; // 남은 수를 바깥에 알려 저장을 미루게 한다
 		for (const f of list) {
 			const job: Job = { key: ++key, name: f.name, progress: 0, error: '' };
 			jobs.push(job);
@@ -25,10 +26,12 @@
 			const ext = f.name.split('.').pop()?.toLowerCase() ?? '';
 			if (!exts.includes(ext)) {
 				j.error = `'${ext}' 파일은 올릴 수 없습니다. (설정에서 허용한 형식만)`;
+				busy--;
 				continue;
 			}
 			if (f.size > limit) {
 				j.error = `파일이 너무 큽니다. ${size(limit)}까지 올릴 수 있습니다.`;
+				busy--;
 				continue;
 			}
 			try {
@@ -37,7 +40,9 @@
 				jobs = jobs.filter((x) => x.key !== j.key);
 			} catch (e) {
 				j.error = errMsg(e);
+				toast.show(`${j.name}: ${j.error}`, true);
 			}
+			busy--;
 		}
 	}
 
