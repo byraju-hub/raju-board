@@ -8,9 +8,10 @@
 	import StarterKit from '@tiptap/starter-kit';
 	import Image from '@tiptap/extension-image';
 	import TextAlign from '@tiptap/extension-text-align';
+	import { TableKit } from '@tiptap/extension-table';
 	import Youtube from '@tiptap/extension-youtube';
 	import { Placeholder } from '@tiptap/extensions';
-	import { Bold, Italic, Underline, Strikethrough, AlignLeft, AlignCenter, AlignRight, List, ListOrdered, TextQuote, Minus, Link, ImagePlus, SquarePlay, Undo2, Redo2, LoaderCircle } from '@lucide/svelte';
+	import { Bold, Italic, Underline, Strikethrough, AlignLeft, AlignCenter, AlignRight, List, ListOrdered, TextQuote, Minus, Link, ImagePlus, SquarePlay, Undo2, Redo2, LoaderCircle, Table, Trash2 } from '@lucide/svelte';
 
 	let {
 		value = '',
@@ -118,6 +119,7 @@
 				}),
 				Image.configure({ inline: false, allowBase64: false }),
 				TextAlign.configure({ types: ['heading', 'paragraph'] }),
+				TableKit.configure({ table: { resizable: false } }),
 				YoutubeBody.configure({ nocookie: true, width: 640, height: 360, modestBranding: true, rel: 0 }),
 				Placeholder.configure({ placeholder: '본문을 적어 주세요.' })
 			],
@@ -126,6 +128,8 @@
 				handlePaste: (_v, e) => {
 					const files = Array.from(e.clipboardData?.files ?? []).filter(isPhoto);
 					if (!files.length || !onimage) return false;
+					// 엑셀·한글에서 복사한 표에는 표를 찍은 그림도 함께 온다. 표로 넣는다
+					if (/<table[\s>]/i.test(e.clipboardData?.getData('text/html') ?? '')) return false;
 					insertImages(files);
 					return true;
 				},
@@ -161,15 +165,23 @@
 	};
 	const canUndo = $derived.by(() => (void tick, !!editor?.can().undo()));
 	const canRedo = $derived.by(() => (void tick, !!editor?.can().redo()));
+	const canMerge = $derived.by(() => (void tick, !!editor?.can().mergeOrSplit()));
 	const run = (fn: (c: ReturnType<Editor['chain']>) => ReturnType<Editor['chain']>) => editor && fn(editor.chain().focus()).run();
 
+	/** 앞을 빼고 적은 주소(www.example.com, 메일 주소)를 온전한 주소로 */
+	function fullUrl(u: string) {
+		if (/^([a-z][a-z0-9+.-]*:(?!\d)|[/#])/i.test(u)) return u;
+		return /^[^\s@/]+@[^\s@/]+$/.test(u) ? `mailto:${u}` : `https://${u}`;
+	}
 	function link() {
 		if (!editor) return;
 		const prev = (editor.getAttributes('link').href as string) ?? '';
 		const url = prompt('연결할 주소 (비우면 연결을 없앱니다)', prev || 'https://');
 		if (url === null) return;
-		if (url.trim() === '' || url.trim() === 'https://') run((c) => c.extendMarkRange('link').unsetLink());
-		else run((c) => c.extendMarkRange('link').setLink({ href: url.trim(), target: /^https?:/.test(url) ? '_blank' : null }));
+		const u = url.trim();
+		if (u === '' || u === 'https://') return run((c) => c.extendMarkRange('link').unsetLink());
+		const to = fullUrl(u);
+		run((c) => c.extendMarkRange('link').setLink({ href: to, target: /^https?:/i.test(to) ? '_blank' : null }));
 	}
 	function video() {
 		const url = prompt('유튜브 영상 주소');
@@ -180,6 +192,9 @@
 
 {#snippet tool(label: string, pressed: boolean | undefined, onclick: () => void, Icon: typeof Bold, disabled = false)}
 	<button type="button" title={label} aria-label={label} aria-pressed={pressed} {onclick} {disabled}><Icon /></button>
+{/snippet}
+{#snippet word(label: string, onclick: () => void, disabled = false)}
+	<button type="button" class="word" {onclick} {disabled}>{label}</button>
 {/snippet}
 
 <div class="editor">
@@ -228,9 +243,24 @@
 			/>
 		{/if}
 		{@render tool('유튜브 영상 넣기', undefined, video, SquarePlay)}
+		{@render tool('표 넣기', is('table'), () => run((c) => c.insertTable({ rows: 3, cols: 3, withHeaderRow: true })), Table, is('table'))}
 		<span class="grow"></span>
 		{@render tool('되돌리기 (Ctrl+Z)', undefined, () => run((c) => c.undo()), Undo2, !canUndo)}
 		{@render tool('다시 하기 (Ctrl+Y)', undefined, () => run((c) => c.redo()), Redo2, !canRedo)}
+		{#if is('table')}
+			<div class="cells" role="group" aria-label="표 고치기">
+				{@render word('줄 추가', () => run((c) => c.addRowAfter()))}
+				{@render word('줄 지우기', () => run((c) => c.deleteRow()))}
+				<span class="sep"></span>
+				{@render word('칸 추가', () => run((c) => c.addColumnAfter()))}
+				{@render word('칸 지우기', () => run((c) => c.deleteColumn()))}
+				<span class="sep"></span>
+				{@render word('합치기·나누기', () => run((c) => c.mergeOrSplit()), !canMerge)}
+				{@render word('제목 줄', () => run((c) => c.toggleHeaderRow()))}
+				<span class="sep"></span>
+				{@render tool('표 지우기', undefined, () => run((c) => c.deleteTable()), Trash2)}
+			</div>
+		{/if}
 	</div>
 	<div class="area" bind:this={el}></div>
 </div>
@@ -282,6 +312,20 @@
 		border: 0;
 		font-size: 14px;
 		color: var(--ink-2);
+	}
+	.cells {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 2px;
+		flex: 1 0 100%;
+		margin-top: 4px;
+		padding-top: 4px;
+		border-top: 1px solid var(--line);
+	}
+	.bar .word {
+		padding: 0 8px;
+		font-size: 13px;
 	}
 	.sep {
 		width: 1px;
@@ -337,6 +381,39 @@
 		padding: 0 0 0 16px;
 		border-left: 1px solid var(--line-strong);
 		color: var(--ink-2);
+	}
+	.area :global(.rb-body .tableWrapper) {
+		margin: 0 0 1em;
+		overflow-x: auto;
+	}
+	.area :global(.rb-body table) {
+		width: 100%;
+		border-collapse: collapse;
+		font-size: 15px;
+	}
+	.area :global(.rb-body :is(th, td)) {
+		position: relative;
+		min-width: 64px;
+		padding: 8px 12px;
+		border: 1px solid var(--line);
+		text-align: left;
+		vertical-align: top;
+		word-break: keep-all;
+		overflow-wrap: break-word;
+	}
+	.area :global(.rb-body th) {
+		background: var(--raised);
+		font-weight: 600;
+	}
+	.area :global(.rb-body :is(th, td) > :last-child) {
+		margin-bottom: 0;
+	}
+	.area :global(.rb-body .selectedCell::after) {
+		content: '';
+		position: absolute;
+		inset: 0;
+		background: color-mix(in srgb, var(--accent) 14%, transparent);
+		pointer-events: none;
 	}
 	.area :global(.rb-body hr) {
 		border: 0;

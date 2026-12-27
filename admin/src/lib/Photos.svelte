@@ -103,7 +103,7 @@
 	async function remove(f: FileItem) {
 		if (!confirm('이 사진을 지울까요?')) return;
 		try {
-			await api.del(`/files/${f.id}`);
+			if (!(await api.removeFile(f.id))) return;
 			images = images.filter((x) => x.id !== f.id);
 			if (coverId === f.id && images.length) oncover(images[0].id);
 		} catch (e) {

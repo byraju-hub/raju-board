@@ -73,6 +73,8 @@ export type PostRow = {
 	created_at: string;
 	updated_at: string;
 	deleted_at: string | null;
+	/** 휴지통에서 되살릴 수 있는가 (편집자가 지운 글은 편집자만) */
+	can_restore: boolean;
 };
 
 export type PostList = { items: PostRow[]; total: number; page: number; pages: number };
@@ -114,6 +116,7 @@ export type Post = {
 	deleted_at: string | null;
 	url: string;
 	can_edit: boolean;
+	can_restore: boolean;
 	can_pin: boolean;
 	images: FileItem[];
 	files: FileItem[];

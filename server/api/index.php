@@ -95,7 +95,7 @@ try {
         foreach (boards_all() as $b) {
             $role = board_role($b, $me);
             if ($role === null || $role === 'reader') continue;
-            $list[] = board_public($b, $me) + ['post_count' => (int)val('SELECT COUNT(*) FROM ' . t('posts') . ' WHERE board_id = ? AND deleted_at IS NULL', [$b['id']])];
+            $list[] = board_public($b, $me) + ['post_count' => (int)val('SELECT COUNT(*) FROM ' . t('posts') . ' p WHERE p.board_id = ? AND p.deleted_at IS NULL AND NOT ' . RB_POST_UNTOUCHED, [$b['id']])];
         }
         json_out($list);
     }
@@ -111,8 +111,8 @@ try {
         if ($method === 'GET') {
             if (board_role($b, $me) === null) json_fail('forbidden', '권한이 없습니다.', 403);
             json_out(board_public($b, $me) + [
-                'post_count' => (int)val('SELECT COUNT(*) FROM ' . t('posts') . ' WHERE board_id = ? AND deleted_at IS NULL', [$b['id']]),
-                'post_total' => (int)val('SELECT COUNT(*) FROM ' . t('posts') . ' WHERE board_id = ?', [$b['id']]), // 휴지통 포함: 종류 바꾸기·지우기 판단용
+                'post_count' => (int)val('SELECT COUNT(*) FROM ' . t('posts') . ' p WHERE p.board_id = ? AND p.deleted_at IS NULL AND NOT ' . RB_POST_UNTOUCHED, [$b['id']]),
+                'post_total' => (int)val('SELECT COUNT(*) FROM ' . t('posts') . ' p WHERE p.board_id = ? AND NOT ' . RB_POST_UNTOUCHED, [$b['id']]), // 휴지통 포함: 종류 바꾸기·지우기 판단용
             ]);
         }
         api_admin();
@@ -213,6 +213,7 @@ try {
     }
     if ($m = match_route('/posts/{id}/restore', $route) and $method === 'POST') {
         [$p, $b] = need_post((int)$m['id'], $me, true);
+        if ($p['deleted_at'] !== null && !can_restore_post($b, $p, $me)) json_fail('forbidden', '편집자가 지운 글은 게시판 편집자만 되살릴 수 있습니다.', 403);
         post_restore($p);
         audit('글 되살리기', "post:{$p['id']}", $p['title'], $me['id']);
         json_out(post_payload(post_get($p['id']), $b, $me));
@@ -258,6 +259,8 @@ try {
             json_out(file_payload(file_get($f['id'])));
         }
         if ($method === 'DELETE') {
+            // 다른 글도 쓰는 사진이면 먼저 알리고, 알고도 지우겠다고 할 때만(force) 지운다
+            if ($f['kind'] === 'image' && empty($_GET['force']) && storage_used_by_other_post($f['post_id'], $f)) json_fail('in_use', '다른 글의 본문에서도 쓰는 사진입니다. 지우면 그 글에서도 사라집니다.', 409);
             file_destroy($f);
             json_out(null);
         }

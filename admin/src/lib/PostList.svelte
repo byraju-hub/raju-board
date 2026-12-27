@@ -104,6 +104,7 @@
 	let picked = $state<number[]>([]);
 	let bulkBusy = $state(false);
 	const pickedRows = $derived(list?.items.filter((p) => picked.includes(p.id)) ?? []);
+	const restorable = $derived(pickedRows.filter((p) => p.can_restore));
 	const destroyable = $derived(pickedRows.filter((p) => isEditorOf(p.board_id)));
 	const allPicked = $derived(!!list?.items.length && picked.length === list.items.length);
 	function togglePick(id: number) {
@@ -130,7 +131,9 @@
 		load();
 	}
 	function bulkRestore() {
-		bulk(pickedRows, (p) => `/posts/${p.id}/restore`, '되살렸습니다 (지우기 전 상태로)');
+		const skip = pickedRows.length - restorable.length;
+		if (skip && !confirm(`편집자가 지운 글 ${skip}개는 되살릴 수 없어 빼고 ${restorable.length}개만 되살립니다. 계속할까요?`)) return;
+		bulk(restorable, (p) => `/posts/${p.id}/restore`, '되살렸습니다 (지우기 전 상태로)');
 	}
 	function bulkDestroy() {
 		const n = destroyable.length;
@@ -233,7 +236,7 @@
 			{#if picked.length}
 				<p class="small"><b>{picked.length}개</b>를 골랐습니다.</p>
 				<div class="row">
-					<button class="sm" onclick={bulkRestore} disabled={bulkBusy}><RotateCcw />되살리기</button>
+					{#if restorable.length}<button class="sm" onclick={bulkRestore} disabled={bulkBusy}><RotateCcw />되살리기</button>{/if}
 					{#if destroyable.length}<button class="sm danger" onclick={bulkDestroy} disabled={bulkBusy}><Trash2 />완전히 지우기</button>{/if}
 					<button class="sm ghost" onclick={() => (picked = [])} disabled={bulkBusy}>고르기 취소</button>
 				</div>
@@ -287,7 +290,7 @@
 							<td class="num small muted col-views">{p.views}</td>
 							{#if status === 'trash'}
 								<td class="actions">
-									<button class="sm" onclick={() => restore(p)}><RotateCcw />되살리기</button>
+									{#if p.can_restore}<button class="sm" onclick={() => restore(p)}><RotateCcw />되살리기</button>{:else}<span class="small muted">편집자가 지움</span>{/if}
 									{#if isEditorOf(p.board_id)}<button class="sm danger" onclick={() => destroy(p)}><Trash2 />완전히 지우기</button>{/if}
 								</td>
 							{/if}

@@ -159,6 +159,49 @@ const tests = {
 		ok((await get(p.id)).title === '다른 사람이 고침', '다른 곳에서 먼저 바뀌었으면 덮어쓰지 않고 알림');
 		await page.getByRole('button', { name: '내 내용으로 덮어쓰기' }).click();
 		ok(await until(async () => (await get(p.id)).title === '내가 고침', 5000), '덮어쓰기를 고르면 내 내용으로 저장');
+	},
+
+	async '새 글 새로고침'() {
+		await page.goto(`${BASE}/board/${notice.slug}/write`);
+		await page.waitForURL(/write\/\d+$/);
+		const inner = page.frameLocator('#rb-write-frame').locator('input.title');
+		await inner.waitFor();
+		await page.reload();
+		await inner.waitFor();
+		ok(true, '아무것도 쓰지 않고 새로고침해도 편집기가 다시 열림');
+		await page.goto(`${BASE}/board/`);
+		await page.goBack();
+		await inner.waitFor();
+		ok(true, '다른 화면에 갔다가 뒤로 와도 편집기가 열림');
+	},
+
+	async '표와 링크'() {
+		const p = await create({ board_id: notice.id, title: '표' });
+		await open(p.id);
+		const area = page.locator('.ProseMirror');
+		await area.click();
+		await page.getByRole('button', { name: '표 넣기' }).click();
+		await page.keyboard.type('시간');
+		await page.keyboard.press('Tab');
+		await page.keyboard.type('장소');
+		await page.getByRole('button', { name: '줄 추가' }).click();
+		await page.getByRole('button', { name: '칸 지우기' }).click();
+		const shape = [await area.locator('tr').count(), await area.locator('tr').first().locator('th').count()].join();
+		ok(shape === '4,2', '표를 넣고 줄을 더하고 칸을 지움', shape);
+		await page.evaluate(() => {
+			const d = new DataTransfer();
+			d.setData('text/html', '<table><tr><td>주일예배</td><td>11시</td></tr></table>');
+			d.items.add(new File(['x'], 'image.png', { type: 'image/png' }));
+			const el = document.querySelector('.ProseMirror');
+			getSelection().selectAllChildren(el);
+			el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true }));
+		});
+		// 한글 입력 상태의 맥: key 는 'ㄴ', 자판 자리는 S
+		const saved = page.waitForResponse((r) => r.request().method() === 'PUT', { timeout: 1500 });
+		await page.evaluate(() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ㄴ', code: 'KeyS', metaKey: true, bubbles: true, cancelable: true })));
+		ok(await saved.then(() => true, () => false), '한글 입력 상태에서도 Ctrl+S 로 저장');
+		const body = (await get(p.id)).body;
+		ok(/<td>.*주일예배.*<\/td>\s*<td>.*11시/s.test(body) && !body.includes('<img'), '엑셀에서 복사한 표는 그림이 아니라 표로 들어감', body);
 	}
 };
 

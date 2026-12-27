@@ -1,7 +1,7 @@
 <?php
 // SPDX-License-Identifier: MIT
 //
-// raju-auth-client.php — raju-auth 통합 로그인 연결 파일 (연결 규칙 버전 5)
+// raju-auth-client.php — raju-auth 통합 로그인 연결 파일 (연결 규칙 버전 6)
 //
 // Copyright (c) 2026 byraju-hub
 //
@@ -212,7 +212,7 @@ final class RajuAuthClient
         if (!$r || !(int)$r['alive'] || $r['status'] !== 'active') return $this->fail('login', '로그인이 끝났습니다. 다시 로그인해 주세요.', $return);
 
         $access = self::decideAccess($r, $app, $r['grant_status'] === null ? null : ['status' => $r['grant_status'], 'is_manager' => $r['is_manager']]);
-        if (!$access['allowed']) return $this->fail('forbidden', self::denyMessage($access['reason'], (string)$app['name']));
+        if (!$access['allowed']) return $this->fail('forbidden', self::denyMessage($access['reason'], (string)$app['name'], $s['site_kind'] === 'church' ? '교인' : '구성원'));
 
         if ((int)$r['must_change_password'] === 1) return $this->fail('password', '비밀번호를 먼저 바꿔 주세요.', $return);
 
@@ -306,9 +306,9 @@ final class RajuAuthClient
     private function settings(): array
     {
         if ($this->settings === null) {
-            $this->settings = ['level2_hours' => 8, 'level2_idle_minutes' => 30, 'session_idle_hours' => 12];
-            $st = $this->pdo->query("SELECT k, v FROM `{$this->p}settings` WHERE k IN ('level2_hours','level2_idle_minutes','session_idle_hours')");
-            foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) $this->settings[$r['k']] = (int)json_decode($r['v']);
+            $this->settings = ['level2_hours' => 8, 'level2_idle_minutes' => 30, 'session_idle_hours' => 12, 'site_kind' => 'church'];
+            $st = $this->pdo->query("SELECT k, v FROM `{$this->p}settings` WHERE k IN ('level2_hours','level2_idle_minutes','session_idle_hours','site_kind')");
+            foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) $this->settings[$r['k']] = $r['k'] === 'site_kind' ? (string)json_decode($r['v']) : (int)json_decode($r['v']);
         }
         return $this->settings;
     }
@@ -410,13 +410,13 @@ final class RajuAuthClient
         return ['allowed' => true, 'manager' => $manager, 'reason' => ''];
     }
 
-    public static function denyMessage(string $reason, string $appName): string
+    public static function denyMessage(string $reason, string $appName, string $memberWord = '교인'): string
     {
         return match ($reason) {
             'app_disabled' => "{$appName}은(는) 지금 사용하지 않도록 설정되어 있습니다.",
             'grant_suspended' => "{$appName} 사용이 정지되었습니다. 담당자에게 문의해 주세요.",
             'grant_requested' => "{$appName} 사용 신청을 담당자가 확인하고 있습니다.",
-            'member_unverified' => "{$appName}은(는) 교인 확인을 마친 계정만 쓸 수 있습니다.",
+            'member_unverified' => "{$appName}은(는) {$memberWord} 확인을 마친 계정만 쓸 수 있습니다.",
             'account_inactive' => '사용할 수 없는 계정입니다.',
             'private_app' => "{$appName}은(는) 본인 전용입니다.",
             default => "{$appName}을(를) 쓸 수 있는 허가가 없습니다. 담당자에게 사용을 신청해 주세요.",

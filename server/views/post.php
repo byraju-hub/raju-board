@@ -43,7 +43,7 @@ $showViews = ($board['options']['show_views'] ?? true) !== false;
   <?php endif; ?>
 
   <?php if ($post['body'] !== ''): ?>
-    <div class="rb-body"><?= $post['body'] /* 저장할 때 허용 목록으로 정리한 HTML */ ?></div>
+    <div class="rb-body"><?= str_replace(['<table>', '</table>'], ['<div class="rb-table"><table>', '</table></div>'], $post['body']) /* 저장할 때 허용 목록으로 정리한 HTML */ ?></div>
   <?php endif; ?>
 
   <?php if ($attach): ?>

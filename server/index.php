@@ -157,7 +157,7 @@ try {
         if (!csrf_valid($_POST['csrf'] ?? null)) rb_message('화면이 오래되었습니다', '편집기를 새로고침한 뒤 다시 미리 보기를 눌러 주세요.', 403);
         $p['title'] = in_str($_POST, 'title', 200);
         $p['author_name'] = in_str($_POST, 'author_name', 50) ?: $p['author_name'];
-        $p['body'] = rb_body_direct_images(rb_sanitize_html(substr((string)($_POST['body'] ?? ''), 0, 2_000_000)));
+        $p['body'] = rb_body_direct_images(rb_body_drop_missing(rb_sanitize_html(rb_body_file_links(substr((string)($_POST['body'] ?? ''), 0, 2_000_000)))));
         if ($board['kind'] === 'video') {
             $p['video_id'] = youtube_id(in_str($_POST, 'video_url', 300));
             $p['video_title'] = in_str($_POST, 'video_title', 200);
@@ -180,6 +180,7 @@ try {
         if ($preview && !(can_edit_post($board, $p, $user) || in_array(board_role($board, $user), ['admin', 'editor'], true))) {
             rb_message('글이 없습니다', '지워졌거나 아직 게시되지 않은 글입니다.', 404);
         }
+        $p['body'] = rb_body_drop_missing(rb_body_file_links((string)$p['body']));
         if (!$preview) {
             post_count_view($p);
             $p['body'] = rb_body_direct_images((string)$p['body']); // 공개 사진은 바로 열리는 주소로 (사진마다 PHP 를 거치지 않게)

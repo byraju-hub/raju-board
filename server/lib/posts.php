@@ -9,6 +9,9 @@ use DateTimeImmutable;
 
 /** 방문자에게 보이는 글의 조건 (별칭 p) */
 const RB_POST_VISIBLE = "p.status = 'published' AND p.deleted_at IS NULL AND p.published_at <= NOW()";
+/** 아무것도 쓰지 않은 새 글의 조건 (별칭 p). 글쓰기를 열기만 해도 생기므로 목록과 글 수에서 뺀다. 하루 뒤 trash_purge 가 지운다 */
+const RB_POST_UNTOUCHED = "(p.status = 'draft' AND p.deleted_at IS NULL AND p.published_at IS NULL AND p.title = '' AND p.body IN ('', '<p></p>') AND p.video_id IS NULL
+    AND NOT EXISTS (SELECT 1 FROM rb_files uf WHERE uf.post_id = p.id))";
 /** 상단 고정이 살아 있는 조건 */
 const RB_POST_PINNED = '(p.pinned = 1 AND (p.pinned_until IS NULL OR p.pinned_until > NOW()))';
 
@@ -132,6 +135,7 @@ function posts_admin_list(array $user, ?array $board, string $status = 'all', in
         'trash' => 'p.deleted_at IS NOT NULL',
         default => 'p.deleted_at IS NULL',
     };
+    if ($status === 'all' || $status === 'draft') $where[] = 'NOT ' . RB_POST_UNTOUCHED;
     if ($search !== '') {
         $where[] = '(p.title LIKE ? OR p.author_name LIKE ?)';
         $like = '%' . addcslashes($search, '\\%_') . '%';
@@ -142,9 +146,10 @@ function posts_admin_list(array $user, ?array $board, string $status = 'all', in
     $pages = max(1, (int)ceil($total / $per));
     $page = max(1, min($page, $pages));
     $order = $status === 'trash' ? 'p.deleted_at DESC' : "IF(p.status = 'draft', p.updated_at, p.published_at) DESC, p.id DESC";
-    $items = rows('SELECT p.id, p.board_id, p.account_id, p.author_name, p.title, p.status, p.published_at, p.pinned, p.pinned_until, p.views, p.created_at, p.updated_at, p.deleted_at,
+    $items = rows('SELECT p.id, p.board_id, p.account_id, p.author_name, p.title, p.status, p.published_at, p.pinned, p.pinned_until, p.views, p.created_at, p.updated_at, p.deleted_at, p.deleted_by,
         b.name AS board_name, b.slug AS board_slug FROM ' . t('posts') . ' p JOIN ' . t('boards') . " b ON b.id = p.board_id WHERE $w ORDER BY $order LIMIT $per OFFSET " . (($page - 1) * $per), $args);
-    return ['items' => array_map(fn($r) => post_decode($r) + ['state' => post_state($r)], $items), 'total' => $total, 'page' => $page, 'pages' => $pages];
+    $boards = array_column(boards_all(), null, 'id');
+    return ['items' => array_map(fn($r) => post_decode($r) + ['state' => post_state($r), 'can_restore' => can_restore_post($boards[(int)$r['board_id']], $r, $user)], $items), 'total' => $total, 'page' => $page, 'pages' => $pages];
 }
 
 /** 글의 상태 이름: trash / draft / scheduled / published */
@@ -178,7 +183,7 @@ function post_save(array $board, array $post, array $user, array $in): array|str
     if (array_key_exists('body', $in)) {
         $html = is_string($in['body']) ? $in['body'] : '';
         if (strlen($html) > 2_000_000) return '본문이 너무 깁니다.';
-        $set['body'] = rb_sanitize_html($html);
+        $set['body'] = rb_sanitize_html(rb_body_file_links($html));
         $plain = rb_plain_text($set['body']);
         if (rb_has_plain()) $set['plain'] = $plain; // 표 변경 002 를 아직 적용하지 않은 서버에서도 저장되게
         $set['excerpt'] = rb_excerpt_of($plain);
@@ -230,6 +235,8 @@ function post_save(array $board, array $post, array $user, array $in): array|str
         }
     }
     if (!$set) return $post;
+    // 갤러리가 아니면 대표 사진(미리보기·최근 사진)은 본문의 첫 사진이다. 본문에서 뺀 사진이 대표로 남지 않게 저장할 때마다 다시 정한다
+    if ($board['kind'] !== 'gallery' && isset($set['body']) && !isset($set['cover_file_id'])) $set['cover_file_id'] = body_first_image($post['id'], $set['body']);
     $set['updated_by'] = $user['id'];
     // 수정 시각은 저장할 때마다 반드시 커진다(같은 1초 안에 저장해도 1초 뒤로). 그래야 이 값만 비교해도 그 사이 저장된 것을 놓치지 않는다.
     // 비교와 저장을 한 문장으로 해서, 두 사람이 동시에 저장해도 한 사람만 통과한다.
@@ -244,10 +251,23 @@ function post_save(array $board, array $post, array $user, array $in): array|str
     return post_get($post['id']);
 }
 
-/** 대표 사진이 없으면 첫 사진으로 */
+/** 본문에 처음 나오는 이 글의 사진 번호 (없으면 null) */
+function body_first_image(int $postId, string $body): ?int
+{
+    if (!preg_match_all('#<img[^>]*\ssrc="' . preg_quote(rb_url('file/'), '#') . '(\d+)"#', $body, $m)) return null;
+    $files = files_by_ids($m[1]);
+    foreach ($m[1] as $id) {
+        $f = $files[(int)$id] ?? null;
+        if ($f && $f['kind'] === 'image' && $f['post_id'] === $postId) return $f['id'];
+    }
+    return null;
+}
+
+/** 대표 사진 다시 정하기: 갤러리는 첫 사진, 그 밖에는 본문의 첫 사진 */
 function post_fix_cover(array $p): void
 {
-    $fid = val('SELECT id FROM ' . t('files') . " WHERE post_id = ? AND kind = 'image' AND deleted_at IS NULL ORDER BY sort_order, id LIMIT 1", [$p['id']]);
+    $gallery = (board_by_id($p['board_id'])['kind'] ?? '') === 'gallery';
+    $fid = !$gallery ? body_first_image($p['id'], (string)$p['body']) : val('SELECT id FROM ' . t('files') . " WHERE post_id = ? AND kind = 'image' AND deleted_at IS NULL ORDER BY sort_order, id LIMIT 1", [$p['id']]);
     q('UPDATE ' . t('posts') . ' SET cover_file_id = ? WHERE id = ?', [$fid ?: null, $p['id']]);
 }
 
@@ -324,12 +344,12 @@ function post_payload(array $p, array $board, array $user): array
 {
     $files = files_of_post($p['id']);
     return [
-        'id' => $p['id'], 'board_id' => $p['board_id'], 'account_id' => $p['account_id'], 'author_name' => $p['author_name'], 'title' => $p['title'], 'body' => $p['body'],
+        'id' => $p['id'], 'board_id' => $p['board_id'], 'account_id' => $p['account_id'], 'author_name' => $p['author_name'], 'title' => $p['title'], 'body' => rb_body_drop_missing((string)$p['body']),
         'status' => $p['status'], 'state' => post_state($p), 'published_at' => $p['published_at'], 'pinned' => (bool)$p['pinned'], 'pinned_until' => $p['pinned_until'],
         'video_id' => $p['video_id'], 'video_title' => $p['video_title'], 'cover_file_id' => $p['cover_file_id'], 'views' => $p['views'],
         'created_at' => $p['created_at'], 'updated_at' => $p['updated_at'], 'deleted_at' => $p['deleted_at'],
         'url' => rb_url($board['slug'] . '/' . $p['id']),
-        'can_edit' => can_edit_post($board, $p, $user), 'can_pin' => can_pin($board, $user),
+        'can_edit' => can_edit_post($board, $p, $user), 'can_restore' => can_restore_post($board, $p, $user), 'can_pin' => can_pin($board, $user),
         'images' => array_values(array_filter($files, fn($f) => $f['kind'] === 'image')),
         'files' => array_values(array_filter($files, fn($f) => $f['kind'] === 'file')),
     ];
@@ -338,7 +358,7 @@ function post_payload(array $p, array $board, array $user): array
 /** 본문 HTML 에서 태그를 뺀 전체 글자 (찾기용, 최대 20만 자) */
 function rb_plain_text(string $html): string
 {
-    $t = html_entity_decode(strip_tags(preg_replace('#<(br|/p|/h[1-6]|/li|/blockquote|/tr)\b[^>]*>#i', ' ', $html) ?? ''), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    $t = html_entity_decode(strip_tags(preg_replace('#<(br|/p|/h[1-6]|/li|/blockquote|/tr|/t[dh])\b[^>]*>#i', ' ', $html) ?? ''), ENT_QUOTES | ENT_HTML5, 'UTF-8');
     return mb_substr(trim(preg_replace('/\s+/u', ' ', $t) ?? ''), 0, 200000);
 }
 

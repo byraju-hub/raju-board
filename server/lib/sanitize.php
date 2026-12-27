@@ -118,6 +118,8 @@ function rb_safe_href(string $v): ?string
     $v = preg_replace('/[\x00-\x20]+/', '', $v) ?? '';
     if ($v === '' || strlen($v) > 2000) return null;
     if (preg_match('#^(https?://|mailto:|tel:)#i', $v)) return $v;
+    if (preg_match('/^[^\s@:\/?#]+@[a-z0-9-]+(\.[a-z0-9-]+)+$/i', $v)) return 'mailto:' . $v;
+    if (preg_match('/^[\p{L}\p{N}-]+(\.[\p{L}\p{N}-]+)*\.\p{L}{2,}(:\d+)?([\/?#].*)?$/u', $v)) return 'https://' . $v; // www.example.com 처럼 앞을 빼고 적은 주소
     if ($v[0] === '#' || ($v[0] === '/' && !str_starts_with($v, '//'))) return $v;
     return null;
 }

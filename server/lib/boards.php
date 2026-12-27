@@ -95,6 +95,13 @@ function can_edit_post(array $board, array $post, ?array $user): bool
     return $role === 'writer' && (int)$post['account_id'] === (int)$user['id'];
 }
 
+/** 휴지통에서 되살릴 수 있는가: 편집자 이상, 또는 스스로 지운 자기 글. 편집자가 지운 글은 글쓴이가 되살리지 못한다 */
+function can_restore_post(array $board, array $post, ?array $user): bool
+{
+    return $post['deleted_at'] !== null && can_edit_post($board, $post, $user)
+        && (can_pin($board, $user) || (int)$post['deleted_by'] === (int)$user['id']);
+}
+
 /** 상단 고정은 편집자 이상 */
 function can_pin(array $board, ?array $user): bool
 {
@@ -122,6 +129,7 @@ function board_save(array $in, ?array $old = null): array|string
     if ($name === '') return '게시판 이름을 적어 주세요.';
     $kind = in_str($in, 'kind', 10) ?: ($old['kind'] ?? 'normal');
     if (!isset(RB_BOARD_KINDS[$kind])) return '게시판 종류가 올바르지 않습니다.';
+    if ($old && $kind !== $old['kind']) board_drop_untouched($old);
     if ($old && $kind !== $old['kind'] && val('SELECT COUNT(*) FROM ' . t('posts') . ' WHERE board_id = ?', [$old['id']])) return '글이 있는 게시판은 종류를 바꿀 수 없습니다.';
     $read = in_str($in, 'read_level', 10) ?: ($old['read_level'] ?? 'public');
     if (!isset(RB_READ_LEVELS[$read])) return '읽기 권한이 올바르지 않습니다.';
@@ -151,9 +159,16 @@ function board_save(array $in, ?array $old = null): array|string
     return board_by_id((int)db()->lastInsertId());
 }
 
+/** 글쓰기를 열기만 하고 아무것도 쓰지 않은 글을 치운다 (목록에 보이지 않는 글이 게시판 지우기·종류 바꾸기를 막지 않게) */
+function board_drop_untouched(array $b): void
+{
+    foreach (rows('SELECT p.* FROM ' . t('posts') . ' p WHERE p.board_id = ? AND ' . RB_POST_UNTOUCHED, [$b['id']]) as $p) post_destroy(post_decode($p));
+}
+
 /** 글이 없는 게시판만 지운다 (휴지통의 글 포함). */
 function board_delete(array $b): ?string
 {
+    board_drop_untouched($b);
     if (val('SELECT COUNT(*) FROM ' . t('posts') . ' WHERE board_id = ?', [$b['id']])) return '글이 있는 게시판은 지울 수 없습니다. 글을 모두 지우고 휴지통을 비우거나, 게시판을 "사용 안 함"으로 바꿔 주세요.';
     q('DELETE FROM ' . t('board_members') . ' WHERE board_id = ?', [$b['id']]);
     q('DELETE FROM ' . t('boards') . ' WHERE id = ?', [$b['id']]);

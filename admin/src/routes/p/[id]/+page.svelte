@@ -285,7 +285,8 @@
 	});
 	onDestroy(() => clearTimeout(timer));
 
-	// 아무것도 쓰지 않고 나오면 빈 임시 저장 글은 지운다 (화면을 옮길 때, 창을 닫거나 사이트로 돌아갈 때)
+	// 아무것도 쓰지 않고 나오면 빈 임시 저장 글은 지운다 (관리 화면 안에서 옮길 때).
+	// 창을 닫거나 새로고침하거나 사이트로 돌아갈 때는 지우지 않는다: 새로고침이나 뒤로 가기로 같은 글이 다시 열리기 때문. 남은 빈 글은 목록에 보이지 않고 하루 뒤 서버가 지운다
 	/** 아무것도 쓰지 않았는가: 제목·본문 글자·본문 사진·영상·사진·첨부가 모두 없다 (편집기의 빈 줄 <p></p> 은 빈 것으로 본다) */
 	function isBlank() {
 		const text = body.replace(/<[^>]*>/g, '').replace(/&nbsp;|\s/g, '');
@@ -330,7 +331,8 @@
 		if ((dirty || uploading) && post && !isTrash) e.preventDefault();
 	}
 	function onKey(e: KeyboardEvent) {
-		if ((e.ctrlKey || e.metaKey) && e.key === 's') {
+		// 한글 입력 상태의 맥에서는 key 가 'ㄴ' 이라 자판 자리(code)로도 본다
+		if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === 's' || (e.code === 'KeyS' && !/^[a-z]$/i.test(e.key)))) {
 			e.preventDefault();
 			save();
 		}
@@ -421,7 +423,7 @@
 		try {
 			fill(await api.post<Post>(`/posts/${post.id}/restore`));
 			editorKey++;
-			toast.show('되살렸습니다. 임시 저장 상태입니다.');
+			toast.show(isDraft ? '되살렸습니다. 임시 저장 상태입니다.' : '되살렸습니다. 지우기 전 상태로 돌아갔습니다.');
 		} catch (e) {
 			toast.show(errMsg(e), true);
 		}
@@ -435,7 +437,7 @@
 	}
 </script>
 
-<svelte:window onbeforeunload={onBeforeUnload} onpagehide={discardIfBlank} onkeydown={onKey} ondragover={onDragOver} ondrop={onDrop} />
+<svelte:window onbeforeunload={onBeforeUnload} onkeydown={onKey} ondragover={onDragOver} ondrop={onDrop} />
 
 {#if error}
 	<p class="notice bad"><CircleAlert />{error}</p>
@@ -486,8 +488,8 @@
 	{#if isTrash}
 		<div class="notice warn">
 			<Trash2 />
-			<span class="grow">휴지통에 있는 글입니다. 되살리면 지우기 전 상태(게시 또는 임시 저장)로 돌아가고, 그 뒤에 고칠 수 있습니다.</span>
-			<button class="sm" onclick={restore}><RotateCcw />되살리기</button>
+			<span class="grow">{post.can_restore ? '휴지통에 있는 글입니다. 되살리면 지우기 전 상태(게시 또는 임시 저장)로 돌아가고, 그 뒤에 고칠 수 있습니다.' : '게시판 편집자가 지운 글입니다. 되살리려면 편집자에게 부탁해 주세요.'}</span>
+			{#if post.can_restore}<button class="sm" onclick={restore}><RotateCcw />되살리기</button>{/if}
 		</div>
 	{:else if post.state === 'scheduled'}
 		<p class="notice"><CalendarClock />{date(post.published_at, true)}에 게시될 예정입니다. 그 전에는 방문자에게 보이지 않습니다.</p>

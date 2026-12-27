@@ -161,7 +161,7 @@ function file_upload(array $board, array $post, array $user, array $up, string $
             [$post['id'], $board['id'], "$sub/$rand.$ext", $orig, $mime, $size, $count, $user['id']]);
     }
     $f = file_get((int)db()->lastInsertId());
-    if ($kind === 'image' && !$post['cover_file_id']) q('UPDATE ' . t('posts') . ' SET cover_file_id = ? WHERE id = ? AND cover_file_id IS NULL', [$f['id'], $post['id']]);
+    if ($kind === 'image' && $board['kind'] === 'gallery' && !$post['cover_file_id']) q('UPDATE ' . t('posts') . ' SET cover_file_id = ? WHERE id = ? AND cover_file_id IS NULL', [$f['id'], $post['id']]);
     return $f;
 }
 
@@ -434,6 +434,7 @@ function file_send(array $f, bool $thumb = false): never
  */
 function rb_body_direct_images(string $body): string
 {
+    $body = rb_body_file_links($body); // 예전에 attach 주소로 저장된 글도 (사진이 옮겨졌을 수 있다)
     $prefix = preg_quote(rb_url('file/'), '#');
     if (!preg_match_all('#src="' . $prefix . '(\d+)"#', $body, $m)) return $body;
     $files = files_by_ids($m[1]);
@@ -443,10 +444,36 @@ function rb_body_direct_images(string $body): string
     }, $body);
 }
 
+/**
+ * 본문의 사진 주소를 저장용 주소(file/{번호})로 맞춘다. 방문자 화면에서 복사해 붙인 사진은 attach/pub/… 주소라서,
+ * 그대로 저장하면 원래 글을 지우거나 내릴 때 사진이 옮겨져 깨진다. 이 사이트의 전체 주소(https://…)도 짧게 맞춘다.
+ */
+function rb_body_file_links(string $html): string
+{
+    $host = preg_quote((string)($_SERVER['HTTP_HOST'] ?? ''), '#');
+    $site = $host !== '' ? "(?:https?://$host)?" : '';
+    $pub = preg_quote(rb_config()['attach_url'] . '/pub/', '#');
+    $html = preg_replace("#(<img\b[^>]*\ssrc=\")$site(" . preg_quote(rb_url('file/'), '#') . '\d+)(?:\?s=thumb)?"#i', '$1$2"', $html) ?? $html;
+    return preg_replace_callback("#(<img\b[^>]*\ssrc=\")$site{$pub}([A-Za-z0-9_\-./]+)\"#i", function ($m) {
+        $id = val('SELECT id FROM ' . t('files') . " WHERE kind = 'image' AND deleted_at IS NULL AND (path = ? OR thumb_path = ?) LIMIT 1", [$m[2], $m[2]]);
+        return $id ? $m[1] . rb_url('file/' . $id) . '"' : $m[0];
+    }, $html) ?? $html;
+}
+
+/** 지워진 사진은 본문에서 뺀다 (깨진 그림이 남지 않게). 저장된 본문은 그대로 두고 보여 줄 때만 */
+function rb_body_drop_missing(string $body): string
+{
+    $re = '#<img\b[^>]*\ssrc="' . preg_quote(rb_url('file/'), '#') . '(\d+)"[^>]*>#';
+    if (!preg_match_all($re, $body, $m)) return $body;
+    $files = files_by_ids($m[1]);
+    return preg_replace_callback($re, fn($x) => isset($files[(int)$x[1]]) ? $x[0] : '', $body) ?? $body;
+}
+
 /** 원래 파일 이름 정리 (경로·제어 문자 제거, 100자) */
 function rb_clean_filename(string $n): string
 {
     $n = basename(str_replace('\\', '/', $n));
+    if (class_exists('Normalizer')) $n = \Normalizer::normalize($n) ?: $n; // 맥은 한글을 자모로 풀어 보낸다 (편집기도 합쳐서 보낸다)
     $n = preg_replace('/[\x00-\x1f\x7f"<>|:*?]/u', '', $n) ?? '';
     $n = trim($n, " .");
     if ($n === '') $n = 'file';

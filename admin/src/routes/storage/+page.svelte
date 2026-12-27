@@ -39,7 +39,7 @@
 	async function removeFile(f: StorageFile) {
 		if (!confirm(`"${f.name}" (${size(f.size)})을(를) 지울까요? 글에서도 사라지고 되돌릴 수 없습니다.`)) return;
 		try {
-			await api.del(`/files/${f.id}`);
+			if (!(await api.removeFile(f.id))) return;
 			toast.show('파일을 지웠습니다.');
 			loadBig();
 			loadSummary();

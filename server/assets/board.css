@@ -164,9 +164,11 @@
 .rb-body a { color: var(--rb-accent-text); text-decoration: underline; }
 .rb-body img { max-width: 100%; height: auto; border-radius: var(--rb-r-s); }
 .rb-body iframe { width: 100%; aspect-ratio: 16 / 9; height: auto; border: 0; border-radius: var(--rb-r-s); }
-.rb-body table { border-collapse: collapse; width: 100%; display: block; overflow-x: auto; font-size: 15px; }
-.rb-body th, .rb-body td { border-bottom: 1px solid var(--rb-line); padding: 8px 12px; text-align: left; }
-.rb-body th { border-bottom-color: var(--rb-line-strong); font-weight: 600; }
+.rb-table { overflow-x: auto; margin: 0 0 1em; } /* 넓은 표는 표만 옆으로 민다 */
+.rb-body table { border-collapse: collapse; width: 100%; font-size: 15px; }
+.rb-body th, .rb-body td { min-width: 64px; border: 1px solid var(--rb-line); padding: 8px 12px; text-align: left; vertical-align: top; word-break: keep-all; overflow-wrap: break-word; }
+.rb-body th { background: var(--rb-raised); font-weight: 600; }
+.rb-body th > :last-child, .rb-body td > :last-child { margin-bottom: 0; }
 .rb-body blockquote { margin: 1.4em 0; padding: 0 0 0 16px; border-left: 1px solid var(--rb-line-strong); color: var(--rb-ink-2); }
 .rb-body hr { border: 0; border-top: 1px solid var(--rb-line); margin: 2em 0; }
 .rb-video { aspect-ratio: 16 / 9; margin-bottom: 32px; background: #000; border-radius: var(--rb-r-m); overflow: hidden; }

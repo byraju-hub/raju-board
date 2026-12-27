@@ -803,6 +803,76 @@ $after = $homeIcon();
 $A->api('PUT', "/boards/$notice", ['options' => $opts]);
 ok($before !== '' && $after !== '' && $before !== $after, '고른 게시판 아이콘이 방문자의 게시판 목록에 나옴');
 
+section('9-1. 대표 사진, 붙여 넣은 사진 주소, 링크, 표, 지운 글 되살리기');
+// 일반 게시판의 대표 사진은 본문의 첫 사진
+[, $j] = $A->api('POST', '/posts', ['board_id' => $notice, 'title' => '대표 사진 글']);
+$cv = $j['data']['id'];
+$i1 = $A->upload($cv, $img, 'image', 'one.jpg')[1]['data'];
+$i2 = $A->upload($cv, $img, 'image', 'two.jpg')[1]['data'];
+$tagOf = fn(array $f) => '<p><img src="' . $f['inline'] . '"></p>';
+[, $j] = $A->api('PUT', "/posts/$cv", ['body' => $tagOf($i1), 'status' => 'published']);
+ok($j['data']['cover_file_id'] === $i1['id'], '본문의 첫 사진이 대표 사진', err([200, $j]));
+[, $j] = $A->api('PUT', "/posts/$cv", ['body' => $tagOf($i2)]);
+ok($j['data']['cover_file_id'] === $i2['id'], '본문에서 뺀 사진은 대표로 남지 않고 다음 사진으로 바뀜', err([200, $j]));
+[, $j] = $A->api('PUT', "/posts/$cv", ['body' => '<p>글만</p>']);
+ok($j['data']['cover_file_id'] === null, '본문에 사진이 없으면 대표 사진도 없음', err([200, $j]));
+
+// 방문자 화면에서 복사하면 사진이 attach/pub 주소로 온다
+$A->api('PUT', "/posts/$cv", ['body' => $tagOf($i2)]);
+preg_match('#<img[^>]*src="([^"]*/attach/pub/[^"]+)"#', $anon->get("/board/notice/$cv")['body'], $pm);
+[, $j] = $A->api('POST', '/posts', ['board_id' => $notice, 'title' => '붙여 넣은 글', 'body' => '<p><img src="' . $BASE . ($pm[1] ?? '/x') . '"></p>', 'status' => 'published']);
+$cp = $j['data']['id'];
+ok(!empty($pm[1]) && str_contains($j['data']['body'], 'src="' . $i2['inline'] . '"'), '방문자 화면에서 복사한 사진 주소를 사진 번호 주소로 바꿔 저장', $j['data']['body']);
+$A->api('DELETE', "/posts/$cv");
+preg_match('#<div class="rb-body">.*?<img[^>]*src="([^"]+)"#s', $anon->get("/board/notice/$cp")['body'], $pm);
+ok(!empty($pm[1]) && $anon->follow($anon->get($pm[1]))['status'] === 200, '원래 글이 휴지통에 가도 붙여 넣은 글의 사진은 보임', $pm[1] ?? '');
+
+// 다른 글도 쓰는 사진 지우기: 먼저 알리고, 지운 뒤에는 깨진 그림이 남지 않음
+$A->api('POST', "/posts/$cv/restore");
+[$s, $j] = $A->api('DELETE', "/files/{$i2['id']}");
+ok($s === 409 && $j['error']['code'] === 'in_use' && one('SELECT 1 FROM rb_files WHERE id = ?', [$i2['id']]), '다른 글도 쓰는 사진은 지우기 전에 알림', err([$s, $j]));
+[$s, $j] = $A->api('DELETE', "/files/{$i2['id']}?force=1");
+ok($s === 200, '알고도 지우겠다고 하면 지움', err([$s, $j]));
+foreach ([$cv, $cp] as $x) {
+    $html = $anon->get("/board/notice/$x")['body'];
+    ok(!str_contains($html, "file/{$i2['id']}") && !str_contains($A->api('GET', "/posts/$x")[1]['data']['body'], '<img'), '지운 사진은 글에서도 사라짐 (깨진 그림 없음)', "글 $x");
+}
+
+// 링크: 앞을 빼고 적은 주소, 위험한 주소
+[, $j] = $A->api('PUT', "/posts/$cp", ['body' => '<p><a href="www.naver.com">가</a><a href="church.kr/a?b=1">나</a><a href="a@b.kr">다</a><a href="javascript:alert(1)">라</a><a href="/board/">마</a></p>']);
+$b = $j['data']['body'];
+ok(str_contains($b, 'href="https://www.naver.com"') && str_contains($b, 'href="https://church.kr/a?b=1"') && str_contains($b, 'href="mailto:a@b.kr"') && str_contains($b, 'href="/board/"') && !str_contains($b, 'javascript'), '앞을 빼고 적은 링크는 온전한 주소로, 위험한 주소는 뺌', $b);
+
+// 표
+[, $j] = $A->api('PUT', "/posts/$cp", ['body' => '<table style="min-width: 75px"><colgroup><col></colgroup><tbody><tr><th colspan="2" onclick="x()"><p>시간</p></th></tr><tr><td><p>11시</p></td><td><p>본당</p></td></tr></tbody></table>']);
+$html = $anon->get("/board/notice/$cp")['body'];
+ok(str_contains($j['data']['body'], '<th colspan="2">') && !str_contains($j['data']['body'], 'onclick') && str_contains($html, '<div class="rb-table"><table>') && str_contains($html, '본당'), '표가 저장되고 방문자 화면에 나옴', $j['data']['body']);
+ok(!str_contains($html, '11시본당'), '글 요약에서 표의 칸이 붙지 않음');
+
+// 맥에서 온 풀어진 한글 이름
+if (class_exists('Normalizer')) {
+    $n = $A->upload($cp, $doc, 'file', \Normalizer::normalize('주보.pdf', \Normalizer::FORM_D))[1]['data']['name'] ?? '';
+    ok($n === '주보.pdf', '자모로 풀어진 파일 이름을 합쳐서 저장', bin2hex($n));
+}
+
+// 되살리기: 편집자가 지운 글은 편집자만
+[, $j] = $W->api('POST', '/posts', ['board_id' => $notice, 'title' => '작성자의 글', 'status' => 'published']);
+$tr = $j['data']['id'];
+$A->api('DELETE', "/posts/$tr");
+[$s, $j] = $W->api('POST', "/posts/$tr/restore");
+ok($s === 403 && one('SELECT deleted_at FROM rb_posts WHERE id = ?', [$tr]), '편집자가 지운 글은 글쓴이가 되살릴 수 없음', err([$s, $j]));
+ok(($W->api('GET', "/posts/$tr")[1]['data']['can_restore'] ?? null) === false, '글쓴이 화면에는 되살리기가 나오지 않음');
+ok($A->api('POST', "/posts/$tr/restore")[0] === 200, '편집자는 되살림');
+$W->api('DELETE', "/posts/$tr");
+ok($W->api('POST', "/posts/$tr/restore")[0] === 200, '스스로 지운 글은 글쓴이도 되살림');
+
+// 열기만 한 새 글은 목록과 글 수에 나오지 않음
+$cnt = $A->api('GET', "/boards/$notice")[1]['data']['post_count'];
+[, $j] = $A->api('POST', '/posts', ['board_id' => $notice]);
+$bl = $j['data']['id'];
+$list = $A->api('GET', "/posts?board=$notice&status=draft")[1]['data']['items'] ?? [];
+ok(!in_array($bl, array_column($list, 'id'), true) && $A->api('GET', "/boards/$notice")[1]['data']['post_count'] === $cnt, '아무것도 쓰지 않은 새 글은 목록과 글 수에 나오지 않음');
+
 section('10. 로그아웃과 정지');
 $r = $W->get('/board/notice');
 preg_match('/name="csrf" value="([^"]+)"/', $r['body'], $m);

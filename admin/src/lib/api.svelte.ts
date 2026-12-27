@@ -109,7 +109,7 @@ class Api {
 		return new Promise((resolve, reject) => {
 			const fd = new FormData();
 			for (const [k, v] of Object.entries(fields)) fd.append(k, v);
-			fd.append('file', file, name);
+			fd.append('file', file, name.normalize('NFC')); // 맥은 한글 이름을 자모로 풀어 준다
 			const xhr = new XMLHttpRequest();
 			xhr.open('POST', apiBase() + path);
 			xhr.setRequestHeader('X-CSRF-Token', this.csrf);
@@ -121,6 +121,18 @@ class Api {
 			};
 			xhr.send(fd);
 		});
+	}
+
+	/** 파일 지우기. 다른 글도 쓰는 사진이면 한 번 더 묻는다. 지웠으면 true */
+	async removeFile(id: number): Promise<boolean> {
+		try {
+			await this.del(`/files/${id}`);
+		} catch (e) {
+			if (!(e instanceof ApiError && e.code === 'in_use')) throw e;
+			if (!confirm(`${e.message} 그래도 지울까요?`)) return false;
+			await this.del(`/files/${id}?force=1`);
+		}
+		return true;
 	}
 
 	/** 새 창에 양식(POST)으로 연다. 누른 자리에서 바로 열어야 사파리가 새 창을 막지 않으므로 기다리는 일이 없다. */
