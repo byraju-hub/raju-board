@@ -263,7 +263,7 @@ attach/    <span class="c"># 게시판의 사진과 첨부파일. board 설치 �
   </section>
 
   <!-- ======================================================= raju-auth -->
-  <div class="part auth" id="auth"><span class="tile auth"><svg class="i" aria-hidden="true"><use href="#i-key-round"/></svg></span><div><h2>raju-auth 매뉴얼</h2><p>통합 로그인. 버전 0.7.0 기준</p></div></div>
+  <div class="part auth" id="auth"><span class="tile auth"><svg class="i" aria-hidden="true"><use href="#i-key-round"/></svg></span><div><h2>raju-auth 매뉴얼</h2><p>통합 로그인. 버전 0.8.0 기준</p></div></div>
 
   <section id="auth-install">
     <h2 class="s">설치 <span class="tag auth">raju-auth</span></h2>
@@ -306,8 +306,8 @@ attach/    <span class="c"># 게시판의 사진과 첨부파일. board 설치 �
   <section id="auth-users">
     <h2 class="s">가입과 로그인 <span class="tag auth">raju-auth</span></h2>
     <h3>가입</h3>
-    <p>가입은 본인이 합니다. 이름, 아이디, 비밀번호는 꼭 적고, 휴대전화는 선택, 이메일은 권장입니다. "샘플교회 교인입니다"처럼 <b>사이트 이름이 붙은 확인란</b>을 고르면 교인(구성원) 확인 요청이 계정 담당에게 갑니다.</p>
-    <figure class="shot narrow"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">sample.example/auth/signup</span></div><img src="img/auth/signup.webp" alt="가입 화면. 아이디, 비밀번호, 이름, 연락처, 이메일, 교인 확인 요청" width="1200" height="2325" loading="lazy"></div></figure>
+    <p>가입은 본인이 합니다. 이름, 아이디, 비밀번호는 꼭 적고, 휴대전화는 선택, 이메일은 권장입니다. "샘플교회 교인입니다"처럼 <b>사이트 이름이 붙은 확인란</b>을 고르면 교인(구성원) 확인 요청이 계정 담당에게 갑니다. 개인 사이트가 아니면 <b>개인정보 수집·이용 동의</b>를 받아야 가입됩니다.</p>
+    <figure class="shot narrow"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">sample.example/auth/signup</span></div><img src="img/auth/signup.webp" alt="가입 화면. 아이디, 비밀번호, 이름, 연락처, 이메일, 교인 확인 요청" width="1200" height="2747" loading="lazy"></div></figure>
     <p>가입 즉시 사용으로 정한 프로그램은 바로 열립니다. 업무 프로그램은 <b>교인(구성원) 확인</b>을 마친 뒤 첫 화면에서 <b>사용 신청</b>을 눌러 담당자의 허가를 받습니다. 가입, 확인, 신청, 허가 순서입니다.</p>
 
     <h3>로그인</h3>
@@ -318,8 +318,8 @@ attach/    <span class="c"># 게시판의 사진과 첨부파일. board 설치 �
     <h3>첫 화면과 내 정보</h3>
     <p>첫 화면에는 허가받은 프로그램만 보입니다. 교인(구성원) 확인을 마치면 아래 <b>사용 신청</b>에서 업무 프로그램 허가를 요청하고 상태를 봅니다. 확인 전에는 "교인 확인 뒤 신청"으로 표시됩니다.</p>
     <figure class="shot"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">sample.example/auth/</span></div><img src="img/auth/home-user.webp" alt="일반 사용자의 첫 화면. 내 프로그램 목록과 사용 신청" width="1600" height="1014" loading="lazy"></div></figure>
-    <p>교인 확인을 아직 요청하지 않았다면 첫 화면 위에 안내가 나타납니다. <b>내 정보</b>에서는 이름·연락처·이메일을 고치고, 비밀번호를 바꾸고, 로그인한 기기를 봅니다. 다른 곳에 로그인이 남아 있으면 <b>다른 기기 모두 로그아웃</b>을 누릅니다.</p>
-    <figure class="shot"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">sample.example/auth/me</span></div><img src="img/auth/me.webp" alt="내 정보 화면" width="1600" height="1774" loading="lazy"></div></figure>
+    <p>교인 확인을 아직 요청하지 않았다면 첫 화면 위에 안내가 나타납니다. <b>내 정보</b>에서는 이름·연락처·이메일을 고치고, 비밀번호를 바꾸고, 로그인한 기기를 봅니다. 다른 곳에 로그인이 남아 있으면 <b>다른 기기 모두 로그아웃</b>을 누릅니다. 맨 아래 <b>탈퇴 신청</b>을 누르면 바로 로그아웃되고, 담당자가 확인한 뒤 개인정보를 지웁니다.</p>
+    <figure class="shot"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">sample.example/auth/me</span></div><img src="img/auth/me.webp" alt="내 정보 화면" width="1600" height="2254" loading="lazy"></div></figure>
   </section>
 
   <section id="auth-admin">
@@ -327,25 +327,28 @@ attach/    <span class="c"># 게시판의 사진과 첨부파일. board 설치 �
     <p>관리 화면은 <b>비밀번호 재확인</b>이 필요합니다. 최고관리자는 모든 메뉴를, 계정 담당은 계정을, 프로그램 책임자는 자기 프로그램의 사용 허가를 봅니다.</p>
 
     <h3>계정과 교인 확인</h3>
-    <p>계정 목록은 <b>교인 확인 요청</b>, <b>사용 신청</b>, <b>관리 역할</b>, <b>정지</b>로 나눠 보고, 이름·아이디·전화·이메일로 찾습니다.</p>
+    <p>계정 목록은 <b>교인 확인 요청</b>, <b>사용 신청</b>, <b>관리 역할</b>, <b>정지</b>, <b>탈퇴 신청</b>으로 나눠 보고, 이름·아이디·전화·이메일로 찾습니다.</p>
     <figure class="shot"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">sample.example/auth/admin/accounts</span></div><img src="img/auth/admin-accounts.webp" alt="계정 목록. 교인 확인 요청과 사용 신청 탭에 개수가 표시된다" width="1600" height="1095" loading="lazy"></div></figure>
     <p>계정을 열면 교인 확인 요청이 보입니다. 본인인지 확인한 뒤 같은 DB 의 교적에서 이름으로 찾아 <b>교인 확인하고 연결</b>합니다. 같은 이름이 둘이면 생년월일과 전화 끝자리로 구별하세요. 교적이 없는 사이트는 <b>교적과 연결하지 않고 교인 확인</b>만 합니다.</p>
     <figure class="shot"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">sample.example/auth/admin/account?id=4</span></div><img src="img/auth/admin-account-member.webp" alt="계정 상세. 교인 확인 요청 아래에 같은 이름의 교적 후보가 보인다" width="1600" height="2387" loading="lazy"></div></figure>
-    <div class="note warn"><svg class="i" aria-hidden="true"><use href="#i-triangle-alert"/></svg><div>임시 비밀번호는 비밀번호를 잊은 사람에게 발급합니다. 발급하면 그 계정의 모든 로그인이 끝나고, 본인은 다음 로그인 때 새 비밀번호를 정해야 합니다. 프로그램 책임자의 비밀번호는 최고관리자만 초기화할 수 있습니다.</div></div>
+    <div class="note warn"><svg class="i" aria-hidden="true"><use href="#i-triangle-alert"/></svg><div>임시 비밀번호는 비밀번호를 잊은 사람에게 발급합니다. 발급하면 그 계정의 모든 로그인이 끝나고, 본인은 7일 안에 로그인해서 새 비밀번호를 정해야 합니다. 프로그램 책임자의 비밀번호는 최고관리자만 초기화할 수 있습니다.</div></div>
+
+    <h4>탈퇴와 계정 삭제</h4>
+    <p><b>탈퇴 신청</b> 목록의 계정을 열어 본인이 맞는지 확인하고 <b>계정 삭제</b>를 누릅니다. 이름, 아이디, 연락처, 사용 허가, 접속 기록이 지워지고 되돌릴 수 없습니다. 각 프로그램에 남은 글과 업무 기록은 그대로이고, 이름을 raju-auth 에서 읽어 오는 곳에는 "(삭제된 계정)"으로 보입니다. 탈퇴를 신청하지 않은 계정은 먼저 정지해야 지울 수 있습니다.</p>
 
     <h3>프로그램 사용 허가</h3>
     <p>계정 상세의 <b>프로그램 사용 허가</b>에서 프로그램마다 허가, 정지, 책임자 지정을 합니다. 책임자는 그 프로그램의 사용 허가를 직접 다룹니다. 「게시판」의 책임자는 raju-board 의 게시판 관리자가 됩니다.</p>
     <figure class="shot"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">sample.example/auth/admin/account?id=3</span></div><img src="img/auth/admin-account-grants.webp" alt="프로그램 사용 허가 목록" width="1600" height="659" loading="lazy"></div></figure>
 
     <h3>프로그램 설정</h3>
-    <p><b>프로그램</b> 메뉴에서 프로그램마다 필요한 <b>보안 수준</b>, <b>가입한 사람</b>의 처리 방식(가입 즉시 사용, 담당자 허가, 본인 전용), 순서, 사용 여부를 정합니다. 프로그램은 설치할 때 스스로 등록되니 직접 추가할 일은 없습니다. <b>초대 링크</b>도 여기서 만듭니다.</p>
+    <p><b>프로그램</b> 메뉴에서 프로그램마다 필요한 <b>보안 수준</b>, <b>가입한 사람</b>의 처리 방식(가입 즉시 사용, 담당자 허가, 본인 전용), 순서, 사용 여부를 정합니다. 프로그램은 설치할 때 스스로 등록되니 직접 추가할 일은 없습니다. <b>초대 링크</b>도 여기서 만듭니다. 초대의 메모는 받는 사람에게도 보입니다. 만든 사람이 정지되면 그 링크도 통하지 않습니다.</p>
     <figure class="shot"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">sample.example/auth/admin/apps</span></div><img src="img/auth/admin-apps.webp" alt="프로그램 설정 목록. 프로그램마다 보안 수준과 가입 방식" width="1600" height="2229" loading="lazy"></div></figure>
 
     <h3 id="a-settings">사이트 설정</h3>
     <p>최고관리자만 열 수 있습니다.</p>
     <h4>사이트와 가입</h4>
-    <p>사이트 종류와 이름, 사이트 주소, <b>본인 가입 받기</b>를 정합니다. 가입 받기를 끄면 새 계정을 만들 수 없습니다. <b>사이트 주소</b>는 메일 속 링크(비밀번호 재설정, 이메일 확인)에 쓰이므로 정확해야 합니다. 가입한 사람이 프로그램을 바로 쓸지 허가를 받을지는 프로그램마다 <b>프로그램</b> 메뉴에서 정합니다.</p>
-    <figure class="shot"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">sample.example/auth/admin/settings</span></div><img src="img/auth/set-site.webp" alt="사이트 설정의 사이트와 가입 구역" width="1600" height="899" loading="lazy"></div></figure>
+    <p>사이트 종류와 이름, 사이트 주소, <b>본인 가입 받기</b>를 정합니다. 가입 받기를 끄면 새 계정을 만들 수 없습니다. <b>사이트 주소</b>는 메일 속 링크(비밀번호 재설정, 이메일 확인)에 쓰이므로 정확해야 합니다. 가입한 사람이 프로그램을 바로 쓸지 허가를 받을지는 프로그램마다 <b>프로그램</b> 메뉴에서 정합니다. <b>개인정보 처리방침 주소</b>를 적으면 가입 화면의 동의 칸에 링크로 보입니다.</p>
+    <figure class="shot"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">sample.example/auth/admin/settings</span></div><img src="img/auth/set-site.webp" alt="사이트 설정의 사이트와 가입 구역" width="1600" height="1104" loading="lazy"></div></figure>
     <h4>글꼴</h4>
     <p>기본은 기기 글꼴이라 외부 접속이 없습니다. Pretendard, 본고딕, 나눔, IBM Plex, 고운 같은 SIL 오픈 폰트를 고르면 방문자의 브라우저가 jsDelivr 에서 글꼴을 받아옵니다.</p>
     <figure class="shot"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">sample.example/auth/admin/settings</span></div><img src="img/auth/set-font.webp" alt="글꼴 선택 목록" width="1600" height="1404" loading="lazy"></div></figure>
@@ -354,7 +357,7 @@ attach/    <span class="c"># 게시판의 사진과 첨부파일. board 설치 �
     <figure class="shot"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">sample.example/auth/admin/settings</span></div><img src="img/auth/set-security.webp" alt="로그인과 보안 수준 설정" width="1600" height="600" loading="lazy"></div></figure>
     <h4>교적 연결</h4>
     <p>같은 DB 의 교적에서 교인을 찾을 때 쓰는 <b>교적 표 앞글자</b>(기본 <code>cm_</code>)입니다. 그 앞글자로 교적을 찾았는지 칸 아래에 알려 줍니다. 교적이 없으면 그대로 둡니다.</p>
-    <figure class="shot"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">sample.example/auth/admin/settings</span></div><img src="img/auth/set-cm.webp" alt="교적 연결 설정. 교적 표 앞글자를 적는 칸" width="1600" height="600" loading="lazy"></div></figure>
+    <figure class="shot"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">sample.example/auth/admin/settings</span></div><img src="img/auth/set-cm.webp" alt="교적 연결 설정. 교적 표 앞글자를 적는 칸" width="1600" height="336" loading="lazy"></div></figure>
     <h4>메일, 체험 계정, 방문 기록</h4>
     <ul>
       <li><b>메일</b>은 기본 꺼짐입니다. 켜면 이메일 확인과 비밀번호 재설정 링크(30분, 한 번만)가 나옵니다. 꺼져 있으면 비밀번호 분실은 담당자의 임시 비밀번호로 처리합니다.</li>
@@ -364,7 +367,7 @@ attach/    <span class="c"># 게시판의 사진과 첨부파일. board 설치 �
     <figure class="shot"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">sample.example/auth/admin/settings</span></div><img src="img/auth/set-mail.webp" alt="메일 설정" width="1600" height="576" loading="lazy"></div></figure>
 
     <h3>기록</h3>
-    <p>로그인, 실패, 가입, 교인 확인, 사용 허가, 정지, 임시 비밀번호, 설정 변경이 시각과 IP 와 함께 남습니다.</p>
+    <p>로그인, 실패, 가입, 교인 확인, 사용 허가, 정지, 임시 비밀번호, 설정 변경이 시각과 IP 와 함께 남습니다. 접속 기록은 1년, 프로그램 입장은 90일이 지나면 저절로 지워집니다.</p>
     <figure class="shot"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">sample.example/auth/admin/log</span></div><img src="img/auth/admin-log.webp" alt="기록 목록" width="1600" height="1427" loading="lazy"></div></figure>
   </section>
 
