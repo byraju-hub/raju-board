@@ -11,7 +11,7 @@ use DateTimeImmutable;
 const RB_POST_VISIBLE = "p.status = 'published' AND p.deleted_at IS NULL AND p.published_at <= NOW()";
 /** 아무것도 쓰지 않은 새 글의 조건 (별칭 p). 글쓰기를 열기만 해도 생기므로 목록과 글 수에서 뺀다. 하루 뒤 trash_purge 가 지운다 */
 const RB_POST_UNTOUCHED = "(p.status = 'draft' AND p.deleted_at IS NULL AND p.published_at IS NULL AND p.title = '' AND p.body IN ('', '<p></p>') AND p.video_id IS NULL
-    AND NOT EXISTS (SELECT 1 FROM rb_files uf WHERE uf.post_id = p.id))";
+    AND NOT EXISTS (SELECT 1 FROM " . RB_PREFIX . "files uf WHERE uf.post_id = p.id))";
 /** 상단 고정이 살아 있는 조건 */
 const RB_POST_PINNED = '(p.pinned = 1 AND (p.pinned_until IS NULL OR p.pinned_until > NOW()))';
 

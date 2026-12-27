@@ -53,7 +53,8 @@ rcopy("$ROOT/server", "$WWW/board");
 @unlink("$WWW/board/data/config.php");
 
 $log = $ENV . '/server.log';
-$srv = proc_open([PHP_BINARY, '-d', 'opcache.revalidate_freq=0', '-d', 'upload_max_filesize=20M', '-d', 'post_max_size=24M', '-S', "127.0.0.1:$PORT", '-t', $WWW, $ENV . '/router.php'],
+// JIT 는 끈다: GitHub Actions 의 PHP 8.3 은 JIT 를 켜 두는데, 요청이 쌓이면 PHP 가 스스로 꺼진다(PHP 결함). 운영 서버도 보통 꺼져 있다
+$srv = proc_open([PHP_BINARY, '-d', 'opcache.jit=disable', '-d', 'opcache.jit_buffer_size=0', '-d', 'opcache.revalidate_freq=0', '-d', 'upload_max_filesize=20M', '-d', 'post_max_size=24M', '-S', "127.0.0.1:$PORT", '-t', $WWW, $ENV . '/router.php'],
     [0 => ['pipe', 'r'], 1 => ['file', $log, 'w'], 2 => ['file', $log, 'a']], $pipes, null, ['RB_OFFLINE' => '1'] + getenv());
 register_shutdown_function(function () use ($srv) {
     proc_terminate($srv);
